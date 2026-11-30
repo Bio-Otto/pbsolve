@@ -94,7 +94,7 @@ should update the status table below.
 | CUDA backend | **first GPU run** (RTX 2080 SUPER, cc 7.5, driver 595.99 = CUDA 13.2, `--features cuda-13`, conda NVRTC 13.2): `pbsolve test` and `tests/test_platforms.py` pass, CPU vs CUDA 9.8e-15; APBS comparison on CUDA identical to CPU. Multigrid on the GPU: CPU vs CUDA ≤ 2.8e-14 (identical iteration counts, `tests/test_platforms.py`). NVRTC selection and CUBIN output (0.0.2): the GPU now works with NVRTC 12.9, 13.2, 13.3 and 13.4 on the 13.2 driver, with energies bit-identical across all of them and to the earlier runs; CUDA 12 build run on the GPU (see *GPU runtime* below) |
 | MM-PBSA benchmark (0.1.7, ROADMAP 4.19): `scripts/binding_benchmark.py` | Open Force Field protein–ligand benchmark, 14 targets, 359 ligands, single minimised structures: mean Pearson R 0.60 at interior dielectric 2 (ρ 0.63, τ 0.48; 0.28 on the poses as given); per-residue dielectrics 0.59, fractional interface 0.59, Gaussian dielectric 0.48, dispersion term 0.37; APBS 3.4.1 = pbsolve on mcl1 to 0.0002 kcal/mol (same R); 1.7–11.5 s per calculation on a shared CPU; see *Binding benchmark against experiment* |
 | Exact gradients (0.1.8–0.2.0, ROADMAP 4.20): `Solver.polar_gradient`, `pbsolve.torch`, `pbsolve.jax` | energy = `polar_solvation` bit for bit; 1YCR (two focusing levels): dΔG/dq against central differences ≤ 4.1e-9 of the largest derivative (`mol`/`mdh`, fractional/`mdh-fast`, `spl2`/`sdh`), dΔG/dpdie and dΔG/dsdie ≤ 2.4e-8 relative, positions and radii (`spl2`) ≤ 2e-7 of the largest, their sum = a rigid shift's derivative to 2e-6; Σ q ∂ΔG/∂q = 2ΔG to 4e-13; one level with `zero`: the reaction potential and minus `polar_forces` (1e-9); `polar_forces` unchanged bit for bit and within 5.3e-4 kcal/mol/Å of the exact derivative; 24/24 mutations; 2.1–2.2× the energy's time; PyTorch and JAX gradients = `polar_gradient`'s bit for bit (`jit`, `vmap`); see *Exact gradients* |
-| pKa engine (stage A, ROADMAP 4.21): `pbsolve.pka` | site terms and interactions = energy differences of `polar_solvation` plus Coulomb's law (1e-8); uniform dielectric: Coulomb's law (1e-12); Henderson–Hasselbalch and a two-site partition function exact (1e-12); Monte Carlo vs exact sum ≤ 0.015; 9/9 mutations; residue library and experiment not yet; see *pKa values* |
+| pKa values (0.2.1, ROADMAP 4.21): `pbsolve.pka` | site terms = energy differences (1e-8), uniform dielectric: Coulomb's law (1e-12), two charges in water: Coulomb/Debye–Hückel within 10 % independent of pdie, Henderson–Hasselbalch and partition functions exact, Monte Carlo vs exact ≤ 0.015; neutral termini byte-identical to pdb2pqr 3.8.0; ten proteins of PKAD-2 (186 values): RMSE 1.39 (pdie 20), 1.62 (8), 2.59 (4) against null model 1.16 and PROPKA 0.82, His 0.75 (null 0.88, PROPKA 0.97); 9/9 mutations; see *pKa values* |
 
 ### APBS parity: 1YCR (h ≈ 0.46/0.46/0.38 Å, dime 129³, 2 focusing levels, `cfac 1.7`, `fadd 20`)
 
@@ -4661,9 +4661,93 @@ flips; one chain per pH, vectorised) beyond.
   model compound, both Coulomb terms, the pair-move and single-flip
   energies, the pH sign, protonation of bases).
 
-**Not yet.** The residue library (PARSE charges of both states), hydrogens
-for both states, model pKa values, tautomers and the comparison with
-experiment and PROPKA (stage B).
+**Proteins (stage B).** `protein_sites` prepares a structure with
+`pbsolve.prep` (PARSE, pH 0, neutral C termini: every titratable proton
+present) and takes each site's two states from PARSE (`ASH`/`ASP`,
+`GLH`/`GLU`, `CYS`/`CYM`, `TYR`/`TYM`, `LYN`/`LYS`, `AR0`/`ARG`,
+`HID` or `HIE`/`HIP` with the tautomer pdb2pqr's optimisation picks at pH 7,
+`NEUTRAL-N*`/`N*`, `NEUTRAL-C*`/`C*`); model pKa values are those measured
+in alanine pentapeptides [Thurlkill et al. 2006] and for arginine [Fitch et
+al. 2015].
+
+* **Neutral termini** (`prepare(neutral_nterm=, neutral_cterm=)`, pdb2pqr
+  `--neutraln`, `--neutralc`): byte-identical to pdb2pqr 3.8.0 for 1YCR,
+  1HPV, 2LZT and 1STN in all four combinations, with and without the
+  hydrogen-bond optimisation, and for 1TII with a neutral N terminus;
+  1TII with neutral C termini fails in both (pdb2pqr `RuntimeError`,
+  pbsolve a non-integer charge). Default output unchanged
+  (`scripts/validate_prep.py --ff parse [--neutraln] [--neutralc]`).
+* **Sites** (`tests/test_pka.py`, 1YCR): every site changes by one charge,
+  sites share no atoms, the side chain's charge change does not depend on
+  the terminus' state, all sites neutral add up to zero, the prepared
+  structure carries +1 per base site; desolvation costs (Born term > 0).
+* **Two charges in water** 6 and 10 Å apart (radius 2 Å): W = −0.698 and
+  −0.422 kcal/mol at pdie 20 and −0.679, −0.417 at pdie 4 against
+  Coulomb's law in water (−0.705, −0.423); with 0.1 M −0.419 and −0.168
+  against Debye–Hückel (−0.385, −0.152). The interaction through the
+  solvent does not depend on pdie.
+
+**Against experiment** (`scripts/pka_benchmark.py`): measured pKa values of
+the revised PKAD-2 table (github.com/xu-shi-jie/revPKAD2, commit 39a10ec;
+downloaded, not redistributed), ten proteins with at least eight values
+that prepare without dropping metal ions, modified residues or ligands and
+whose numbering matches the PDB file (2LZT, 1DE3, 1ERT, 1GOA, 1STN, 2RN2,
+1RGG, 1ERU, 1TRS, 1TRW; eight skipped: 3FT7 numbering, 1RDD, 1IG5, 1IGV Mg
+or Mn, 3ICB, 4ICB Ca, 1NLX Zn and ligands, 3WU2 ligands). pbsolve: PARSE,
+0.1 M, 298.15 K, default grid, titration from pH −10 to 24; PROPKA 3.5.1 on
+the same PDB files; the null model is the model pKa. 186 sites have a value
+from every method:
+
+| Method | RMSE | MAE | R |
+|---|---|---|---|
+| null model (model pKa) | 1.16 | 0.73 | 0.83 |
+| PROPKA 3.5.1 | 0.82 | 0.60 | 0.92 |
+| pbsolve, pdie 4 | 2.59 | 1.78 | 0.73 |
+| pbsolve, pdie 8 | 1.62 | 1.18 | 0.84 |
+| pbsolve, pdie 20 | 1.39 | 1.00 | 0.86 |
+
+| Group | n | null | PROPKA | pdie 4 | pdie 8 | pdie 20 |
+|---|---|---|---|---|---|---|
+| Asp | 60 | 1.75 | 1.01 | 3.14 | 2.02 | 1.88 |
+| Glu | 88 | 0.60 | 0.60 | 1.84 | 1.38 | 1.16 |
+| His | 21 | 0.88 | 0.97 | 2.91 | 1.24 | 0.75 |
+| Lys | 6 | 0.29 | 0.50 | 1.38 | 0.95 | 0.71 |
+| Tyr | 5 | 1.27 | 0.67 | 3.94 | 1.25 | 0.67 |
+| Cys | 1 | 2.25 | 2.62 | 2.98 | 2.78 | 2.41 |
+| N terminus | 2 | 0.81 | 1.30 | 5.16 | 3.08 | 1.70 |
+| C terminus | 3 | 0.94 | 0.16 | 2.95 | 1.31 | 0.31 |
+
+| Protein | n | null | PROPKA | pbsolve, pdie 20 |
+|---|---|---|---|---|
+| 2LZT | 21 | 1.19 | 0.55 | 1.18 |
+| 1DE3 | 20 | 0.55 | 0.75 | 1.61 |
+| 1ERT | 20 | 1.60 | 0.95 | 1.49 |
+| 1GOA | 20 | 0.78 | 0.81 | 1.25 |
+| 1STN | 16 | 0.80 | 0.73 | 1.33 |
+| 2RN2 | 20 | 0.79 | 0.81 | 1.20 |
+| 1RGG | 18 | 1.28 | 1.04 | 1.15 |
+| 1ERU | 17 | 1.24 | 0.81 | 1.16 |
+| 1TRS | 17 | 1.25 | 0.70 | 1.54 |
+| 1TRW | 17 | 1.64 | 1.00 | 1.85 |
+
+* **One structure, one dielectric.** As usual for continuum pKa values from
+  one rigid structure, a low pdie exaggerates both desolvation and the
+  interactions; pdie 20 is the best of the three, and it still trails the
+  null model overall (better for 64 of 186 sites). It beats both the null
+  model and PROPKA for histidines and matches PROPKA for tyrosines.
+* **Where the error comes from.** The intrinsic pKa values alone (every
+  other site neutral) give RMSE 1.18, about the null model; the
+  interactions then move the acids by −0.89 pK on average (bases −0.23),
+  most in the basic proteins (1DE3: Glu 96 has intrinsic 5.39, titrated
+  0.57, measured 5.10). Charges at the surface interact too strongly when
+  the side chains cannot move; ensembles, tautomers of the neutral acids
+  and an interaction dielectric are the usual remedies and are not done.
+* **Cost.** 161–814 s per protein and dielectric (30–59 sites; two
+  gradient calculations per site, the model compound on the protein's
+  grid) on 18 CPU threads, the GPU being busy with other jobs.
+
+**Not yet.** Tautomers of the neutral states, conformational averaging,
+metal ions and ligands, GPU timings.
 
 ## Sensitivity of the sharp dielectric boundary
 

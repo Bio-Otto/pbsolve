@@ -18,6 +18,7 @@ grids
 solver
 platforms
 many
+pka
 files
 cli
 apbs

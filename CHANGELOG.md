@@ -4,13 +4,24 @@
 
 ### Added
 
-- `pbsolve.pka` (ROADMAP 4.21, stage A): pKa values by the method of
-  Bashford & Karplus. `site_energies` gives the intrinsic pKa of every
-  titratable site and the site–site interactions from Poisson–Boltzmann
-  (the reaction field from `polar_gradient`, Coulomb's law analytically),
-  `titrate` the protonation of every site over pH (exact sum up to 14
-  sites, Monte Carlo beyond). Sites are defined by hand for now; the
-  residue library follows.
+- `pbsolve.pka` (ROADMAP 4.21): pKa values by the method of Bashford &
+  Karplus. `site_energies` gives the intrinsic pKa of every titratable site
+  and the site–site interactions from Poisson–Boltzmann (the reaction field
+  from `polar_gradient`, Coulomb's law analytically), `titrate` the
+  protonation of every site over pH (exact sum up to 14 sites, Monte Carlo
+  beyond). `protein_sites` finds the sites of a protein structure with the
+  PARSE charges of both states and measured model pKa values (Thurlkill et
+  al. 2006; arginine Fitch et al. 2015); `protein_pka` does all three
+  steps. `scripts/pka_benchmark.py` compares them with experiment: on 186
+  measured pKa values of ten proteins (PKAD-2) the RMSE is 1.39 at pdie 20
+  (1.62 at 8, 2.59 at 4), against 1.16 for the model pKa values alone and
+  0.82 for PROPKA; histidines 0.75. One rigid structure overstates the
+  interactions between surface charges; tautomers and ensembles are not
+  done yet.
+- `pbsolve.prep.prepare(neutral_nterm=, neutral_cterm=)`: neutral termini as
+  pdb2pqr's `--neutraln` and `--neutralc` (PARSE only; byte-identical to
+  pdb2pqr 3.8.0 on five proteins); `scripts/validate_prep.py --neutraln
+  --neutralc` checks them.
 
 ## 0.2.0 — 2026-11-26
 

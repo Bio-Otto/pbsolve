@@ -131,3 +131,52 @@ def test_sites_are_checked():
         site_energies(s, x, q, r, [Site("m", [0], [q[0]], [q[0] - 1], 4.0, True, [1, 2])])
     with pytest.raises(ValueError, match="unknown method"):
         titrate(energies([4.0], [True], [[0.0]]), method="newton")
+
+
+def test_protein_sites_take_both_states_from_parse():
+    from pbsolve.pka import MODEL_PKA, protein_sites
+
+    ps = protein_sites("tests/data/1ycr.pdb")
+    names = [s.name for s in ps.sites]
+    kinds = {n.split()[0] for n in names}
+    assert {"ASP", "GLU", "HIS", "LYS", "ARG", "TYR", "NTERM", "CTERM"} <= kinds
+    assert sum(n.startswith("NTERM") for n in names) == 2 and sum(n.startswith("CTERM") for n in names) == 2
+    assert ps.dropped == [] and len(set(names)) == len(names)
+    seen = set()
+    for s in ps.sites:
+        change = np.sum(np.asarray(s.charged) - np.asarray(s.neutral))
+        assert change == pytest.approx(-1.0 if s.acid else 1.0, abs=1e-9), s.name
+        assert not seen & set(s.atoms) and set(s.atoms) <= set(s.model_atoms)
+        seen |= set(s.atoms)
+        assert np.allclose(ps.charges[list(s.atoms)], s.neutral)
+        assert s.model_pka == MODEL_PKA[s.name.split()[0]]
+    # Every site neutral: the PARSE charges of the neutral states add up to zero.
+    assert ps.charges.sum() == pytest.approx(0.0, abs=1e-9)
+    # The prepared structure holds every titratable proton: its own charge is +1 per base site.
+    bases = sum(not s.acid for s in ps.sites)
+    assert ps.molecule.charges.sum() == pytest.approx(bases, abs=1e-9)
+
+
+def test_neutral_termini_need_parse():
+    import pbsolve.prep as prep
+
+    mol, rep = prep.prepare("tests/data/1ycr.pdb", "parse", neutral_cterm=True)
+    plain, _ = prep.prepare("tests/data/1ycr.pdb", "parse")
+    assert mol.n_atoms == plain.n_atoms + 2  # one carboxyl hydrogen per C terminus (two chains)
+    assert any(v.startswith("NEUTRAL-C") for v in rep.states.values())
+    with pytest.raises(ValueError, match="PARSE"):
+        prep.prepare("tests/data/1ycr.pdb", "amber", neutral_cterm=True)
+
+
+def test_site_energies_of_a_protein():
+    from pbsolve.pka import protein_sites
+
+    ps = protein_sites("tests/data/1ycr.pdb")
+    m = ps.molecule
+    sites = [s for s in ps.sites if s.name.split()[0] in ("LYS", "ASP")][:4]
+    s = pbsolve.Solver(platform="CPU", grid_spacing=1.0, fadd=8.0, ionic_strength=0.1, pdie=8.0)
+    e = site_energies(s, m.coords, ps.charges, m.radii, sites)
+    # Desolvation always costs: the self term is positive for every site.
+    assert (e.born > 0).all()
+    t = titrate(e, ph=np.arange(-5.0, 20.01, 0.5))
+    assert np.isfinite(t.pka).all()

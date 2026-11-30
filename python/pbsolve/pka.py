@@ -41,12 +41,51 @@ import numpy as np
 
 from ._core import GridSpec, Solver, bjerrum_length, kt_kcal_per_mol
 
-__all__ = ["EXACT_SITES", "Site", "SiteEnergies", "Titration", "site_energies", "titrate"]
+__all__ = [
+    "EXACT_SITES",
+    "MODEL_PKA",
+    "ProteinSites",
+    "Site",
+    "SiteEnergies",
+    "Titration",
+    "protein_pka",
+    "protein_sites",
+    "site_energies",
+    "titrate",
+]
 
 LN10 = float(np.log(10.0))
 
 #: Up to this many sites :func:`titrate` sums over all 2^N microstates.
 EXACT_SITES = 14
+
+#: Model pKa values (25 °C, 0.1 M KCl): the groups in alanine pentapeptides with
+#: blocked termini (Thurlkill, Grimsley, Scholtz & Pace, Protein Sci. 15, 1214,
+#: 2006), arginine from Fitch et al. (Protein Sci. 24, 752, 2015).
+MODEL_PKA = {
+    "ASP": 3.67,
+    "GLU": 4.25,
+    "HIS": 6.54,
+    "CYS": 8.55,
+    "TYR": 9.84,
+    "LYS": 10.40,
+    "ARG": 13.8,
+    "NTERM": 8.00,
+    "CTERM": 3.67,
+}
+
+# Side chains: the PARSE residue names of the neutral and the charged state
+# (the structure is prepared at pH 0: acids neutral, bases charged); None:
+# the neutral histidine tautomer, from a preparation at `histidine_ph`.
+_SIDE_CHAINS = {
+    "ASH": ("ASP", "ASH", "ASP", True),
+    "GLH": ("GLU", "GLH", "GLU", True),
+    "CYS": ("CYS", "CYS", "CYM", True),
+    "TYR": ("TYR", "TYR", "TYM", True),
+    "LYS": ("LYS", "LYN", "LYS", False),
+    "ARG": ("ARG", "AR0", "ARG", False),
+    "HIP": ("HIS", None, "HIP", False),
+}
 
 
 @dataclass(frozen=True)
@@ -318,3 +357,134 @@ def _monte_carlo(energies: SiteEnergies, ph: np.ndarray, sweeps: int, equilibrat
     block_means = block_sums[:used] / per_block
     error = block_means.std(axis=0, ddof=1) / np.sqrt(used) if used > 1 else None
     return mean, error
+
+
+@dataclass
+class ProteinSites:
+    """A protein prepared for pKa calculations (:func:`protein_sites`)."""
+
+    #: The structure with every titratable proton (PARSE charges and radii as prepared).
+    molecule: object
+    #: Charges with every site neutral (the ``charges`` of :func:`site_energies`).
+    charges: np.ndarray
+    sites: list
+    #: Residues left out, with the reason.
+    skipped: list
+    #: Atoms the preparation dropped ("RES chain+number:atom"; ions and ligands
+    #: without parameters, e.g. bound Ca²⁺), which are then missing from every state.
+    dropped: list
+
+
+def _split_ffname(ffname: str) -> tuple[str, str]:
+    """('N' | 'C' | 'NEUTRAL-N' | 'NEUTRAL-C' | '', residue core) of a PARSE residue name."""
+    if ffname.startswith("NEUTRAL-"):
+        return ffname[:9], ffname[9:]
+    if len(ffname) == 4 and ffname[0] in "NC":
+        return ffname[0], ffname[1:]
+    return "", ffname
+
+
+def protein_sites(
+    path,
+    histidine_ph: float = 7.0,
+    model_pka: Optional[dict] = None,
+) -> ProteinSites:
+    """Titratable sites of a protein structure with the PARSE charges of both states.
+
+    The structure is prepared with :func:`pbsolve.prep.prepare` (PARSE, pH 0,
+    neutral C termini), so that it holds every titratable proton: Asp and
+    Glu neutral, His doubly protonated, Lys, Arg and the N termini charged,
+    Tyr and Cys neutral. Every Asp, Glu, His, Cys (not in disulfides), Tyr,
+    Lys, Arg and terminus becomes a two-state site whose charges come from
+    the PARSE parameters of both states (pdb2pqr's tables); the neutral
+    histidine tautomer (HID or HIE) is the one pdb2pqr's hydrogen-bond
+    optimisation picks at ``histidine_ph``. The atoms of a site are those
+    whose charge differs between its states; its model compound is its
+    residue. The dielectric boundary is the same in every state.
+
+    Parameters
+    ----------
+    path : str or path-like
+        PDB or other structure file (as :func:`pbsolve.prep.prepare`).
+    histidine_ph : float, optional
+        pH of the preparation that picks the neutral histidine tautomers.
+    model_pka : dict, optional
+        Model pKa values by "ASP", "GLU", "HIS", "CYS", "TYR", "LYS", "ARG",
+        "NTERM", "CTERM"; default :data:`MODEL_PKA`.
+
+    Returns
+    -------
+    ProteinSites
+    """
+    from .prep import _ff_table, prepare
+
+    model = dict(MODEL_PKA if model_pka is None else model_pka)
+    mol, report = prepare(path, "parse", ph=0.0, neutral_cterm=True)
+    _, neutral_report = prepare(path, "parse", ph=histidine_ph)
+    table = _ff_table("parse")
+    names, q = mol.names, mol.charges
+    keys = list(zip(mol.chains, mol.resids, mol.icodes))
+    residues: dict = {}
+    for k, key in enumerate(keys):
+        residues.setdefault(key, []).append(k)
+    q0 = np.array(q, dtype=np.float64)
+    sites, skipped = [], []
+
+    def charges_of(ffname, atoms):
+        return np.array([table.get((ffname, str(names[k])), (0.0, 0.0))[0] for k in atoms])
+
+    for (chain, resid, icode), atoms in residues.items():
+        resname = str(mol.resnames[atoms[0]])
+        label = f"{resname} {chain or '-'}{resid}{icode}"
+        ffname = report.states.get(label)
+        if ffname is None:
+            continue
+        prefix, core = _split_ffname(ffname)
+        tag = f"{chain or '-'}{resid}{icode}"
+        if not np.allclose(charges_of(ffname, atoms), q[atoms], atol=1e-9):
+            raise ValueError(f"{label}: charges differ from the PARSE parameters of {ffname}")
+        groups = []
+        if core in _SIDE_CHAINS:
+            kind, neutral, charged, acid = _SIDE_CHAINS[core]
+            if neutral is None:
+                _, neutral = _split_ffname(neutral_report.states.get(label, "HIE"))
+                if neutral not in ("HID", "HIE"):
+                    neutral = "HIE"
+            contexts = [prefix] + {"N": ["NEUTRAL-N"], "NEUTRAL-C": ["C"]}.get(prefix, [])
+            groups.append((f"{resname} {tag}", kind, [(c + neutral, c + charged) for c in contexts], acid))
+        if prefix == "N":
+            groups.append((f"NTERM {tag}", "NTERM", [("NEUTRAL-N" + core, "N" + core)], False))
+        elif prefix == "NEUTRAL-N" and core != "PRO":
+            skipped.append((f"NTERM {tag}", "the N terminus is bonded to two heavy atoms"))
+        if prefix == "NEUTRAL-C":
+            groups.append((f"CTERM {tag}", "CTERM", [("NEUTRAL-C" + core, "C" + core)], True))
+        for name, kind, pairs, acid in groups:
+            diffs = [(charges_of(n, atoms), charges_of(c, atoms)) for n, c in pairs]
+            neutral_q, charged_q = diffs[0]
+            changed = ~np.isclose(neutral_q, charged_q, atol=1e-9, rtol=0.0)
+            for n_q, c_q in diffs[1:]:
+                # The site's charge change must not depend on the other site of the residue.
+                if not np.allclose((c_q - n_q)[changed], (charged_q - neutral_q)[changed], atol=1e-9):
+                    raise ValueError(f"{name}: its charges depend on the state of the terminus")
+            site_atoms = [atoms[k] for k in np.flatnonzero(changed)]
+            if abs(np.sum(charged_q - neutral_q) - (-1.0 if acid else 1.0)) > 1e-6:
+                # E.g. an incomplete N-terminal proline: its atoms fit neither state's parameters.
+                skipped.append((name, f"the PARSE states {pairs[0]} differ by {np.sum(charged_q - neutral_q):+.2f} e here"))
+                continue
+            q0[site_atoms] = neutral_q[changed]
+            sites.append(Site(name, site_atoms, list(neutral_q[changed]), list(charged_q[changed]),
+                              model[kind], acid, list(atoms)))
+    # Sites of one residue share no atoms, but the side chain and the terminus share the model compound.
+    return ProteinSites(mol, q0, sites, skipped, list(report.dropped))
+
+
+def protein_pka(solver: Solver, path, ph: Sequence[float] = tuple(np.round(np.arange(0.0, 14.01, 0.1), 10)), **kw):
+    """:func:`protein_sites`, :func:`site_energies` and :func:`titrate` in one call.
+
+    Returns ``(ProteinSites, SiteEnergies, Titration)``; ``kw`` goes to
+    :func:`protein_sites`.
+    """
+    ps = protein_sites(path, **kw)
+    m = ps.molecule
+    energies = site_energies(solver, m.coords, ps.charges, m.radii, ps.sites)
+    return ps, energies, titrate(energies, ph)

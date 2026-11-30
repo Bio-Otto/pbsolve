@@ -734,8 +734,8 @@ Gaussian dielectric (4.13) as in DelPhiPKa [Wang, Li & Alexov 2015] and in
 the PB-based PypKa workflow [Reis et al. 2020]. Benchmarks show no single
 fast method dominates [Wei, Hogues & Sulea 2023], so this is a research
 track, compared with PROPKA, which stays an optional external tool.
-*Status: stage A (the engine) done; the residue library, structure
-preparation and the benchmark against experiment remain.*
+*Status (0.2.1): done for one structure; tautomers, ensembles and an
+interaction dielectric remain.*
 * `pbsolve.pka` (stage A): sites with a neutral and a charged state
   (`Site`), intrinsic pKa values and site–site interactions
   (`site_energies`) and the titration (`titrate`: all 2^N microstates up to
@@ -749,11 +749,20 @@ preparation and the benchmark against experiment remain.*
   function exactly, Monte Carlo against the exact sum (≤ 0.015), a uniform
   dielectric leaves Coulomb's law alone; 9/9 mutations (docs/VALIDATION.md,
   "pKa values").
-* Next (stage B): titratable residues from a structure with the PARSE
-  charges of both states (`ASP`/`AS0`, `GLU`/`GL0`, `LYS`/`LY0`, `ARG`/`AR0`,
-  `TYR`/`TY-`, `CYS`/`CY-`, histidine, termini), hydrogens for both states
-  from `pbsolve.prep`, model pKa values from the literature, histidine
-  tautomers; then experimental pKa values of a few proteins and PROPKA.
+* `protein_sites`, `protein_pka` (stage B): the sites of a structure with
+  the PARSE charges of both states, every titratable proton from
+  `pbsolve.prep` at pH 0 with neutral C termini (new `neutral_cterm`,
+  `neutral_nterm`, byte-identical to pdb2pqr), the neutral histidine
+  tautomer from pdb2pqr's optimisation at pH 7, measured model pKa values
+  (Thurlkill et al. 2006, arginine Fitch et al. 2015).
+* Against experiment (`scripts/pka_benchmark.py`, ten proteins of PKAD-2,
+  186 values): RMSE 1.39 at pdie 20 (1.62 at 8, 2.59 at 4), null model 1.16,
+  PROPKA 0.82; better than both for histidines (0.75). The intrinsic pKa
+  values alone are as good as the null model (1.18); the interactions of
+  one rigid structure push the acids down (−0.89 pK on average).
+* Next: tautomers of the neutral states (multi-state sites), averaging over
+  conformations (MD frames, NMR models), a separate interaction
+  dielectric, GPU timings.
 
 **4.22 Boundary-element solver.** Surface-only unknowns, exact far field,
 no grid: treecode/FMM-accelerated BEM reaches virus-scale systems [Wilson,

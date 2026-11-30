@@ -518,9 +518,10 @@ class PrepReport:
 
 
 class _Run:
-    def __init__(self, recs_all, forcefield):
+    def __init__(self, recs_all, forcefield, neutraln=False, neutralc=False):
         self.defmap, self.patches = copy.deepcopy(_definitions())
         self.ff = forcefield
+        self.neutraln, self.neutralc = neutraln, neutralc
         self.warn: list[str] = []
         self._build(recs_all)
 
@@ -649,15 +650,16 @@ class _Run:
         if r0.amino:
             r0.nterm = True
             heavy = [a for a in r0.map["N"].bonds if a.name[0] != "H"] if "N" in r0.map else []
-            self.apply_patch(r0, "NEUTRAL-NTERM" if len(heavy) > 1 else "NTERM")
+            self.apply_patch(r0, "NEUTRAL-NTERM" if self.neutraln or len(heavy) > 1 else "NTERM")
+        cterm = "NEUTRAL-CTERM" if self.neutralc else "CTERM"
         if rl.amino:
             rl.cterm = True
-            self.apply_patch(rl, "CTERM")
+            self.apply_patch(rl, cterm)
         else:
             for r in reversed(c):
                 if r.amino:
                     r.cterm = True
-                    self.apply_patch(r, "CTERM")
+                    self.apply_patch(r, cterm)
                     break
                 if r.name in ("NH2", "NME"):
                     break
@@ -2287,6 +2289,8 @@ def prepare(
     ligand: Optional[PathLike] = None,
     ligand_radii: str = "mbondi2",
     optimize: bool = True,
+    neutral_nterm: bool = False,
+    neutral_cterm: bool = False,
 ):
     """Add hydrogens, choose protonation states and assign charges/radii.
 
@@ -2295,11 +2299,15 @@ def prepare(
     ``titration='propka'``: use PROPKA 3 pKa values at ``ph`` (default 7).
     ``ligand``: a mol2 file with partial charges to append (radii from
     ``ligand_radii``). ``optimize``: pdb2pqr's hydrogen-bond optimisation
-    (its default; ``False`` = ``--noopt``). Waters are dropped.
+    (its default; ``False`` = ``--noopt``). ``neutral_nterm``,
+    ``neutral_cterm``: neutral termini (pdb2pqr ``--neutraln``,
+    ``--neutralc``; PARSE only). Waters are dropped.
     """
     ff = forcefield.lower()
     if ff not in FORCEFIELDS:
         raise ValueError(f"unknown force field '{forcefield}' (expected {', '.join(FORCEFIELDS)})")
+    if (neutral_nterm or neutral_cterm) and ff != "parse":
+        raise ValueError("neutral termini need the PARSE force field (as pdb2pqr --neutraln/--neutralc)")
     if titration not in ("none", "propka"):
         raise ValueError("titration must be 'none' or 'propka'")
     if titration == "propka" and ph is None:
@@ -2313,7 +2321,7 @@ def prepare(
     names = {r["resname"] for r in recs if r["kind"] == "atom"}
     if names & NUCLEIC:
         raise NotImplementedError(f"nucleic acids ({', '.join(sorted(names & NUCLEIC))}) are not supported yet")
-    run = _Run(recs, ff)
+    run = _Run(recs, ff, neutral_nterm, neutral_cterm)
     run.set_termini()
     run.update_bonds()
     run.repair_heavy(report)

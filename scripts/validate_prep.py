@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
 """Compare `pbsolve prep` with pdb2pqr byte for byte.
 
-    python scripts/validate_prep.py 1ycr.pdb 1tii.pdb ... [--ff amber parse charmm] [--keep]
+    python scripts/validate_prep.py 1ycr.pdb 1tii.pdb ... [--ff amber parse charmm] [--keep] [--neutraln] [--neutralc]
 
-Runs `pdb2pqr --ff=FF [--noopt] --drop-water --keep-chain --whitespace` and
-`pbsolve.prep.prepare(..., forcefield=FF, optimize=...)` on every PDB file and reports
+Runs `pdb2pqr --ff=FF [--noopt] [--neutraln] [--neutralc] --drop-water --keep-chain --whitespace` and
+`pbsolve.prep.prepare(..., forcefield=FF, optimize=..., neutral_nterm=..., neutral_cterm=...)` on every PDB file and reports
 identical / differing lines. Needs pdb2pqr (BSD) on PATH. Exit 1 on any difference.
 """
 import argparse
@@ -23,7 +23,10 @@ def main() -> int:
     ap.add_argument("--ff", nargs="+", default=["amber", "parse", "charmm"])
     ap.add_argument("--keep", help="directory to keep the PQR files in")
     ap.add_argument("--mode", nargs="+", default=["opt", "noopt"], choices=["opt", "noopt"])
+    ap.add_argument("--neutraln", action="store_true", help="neutral N-termini (PARSE only)")
+    ap.add_argument("--neutralc", action="store_true", help="neutral C-termini (PARSE only)")
     a = ap.parse_args()
+    termini = ["--neutraln"] * a.neutraln + ["--neutralc"] * a.neutralc
     exe = shutil.which("pdb2pqr") or shutil.which("pdb2pqr30")
     if exe is None:
         print("pdb2pqr not found on PATH", file=sys.stderr)
@@ -35,7 +38,7 @@ def main() -> int:
         stem = pathlib.Path(pdb).stem
         for ff, mode in [(f, m) for f in a.ff for m in a.mode]:
             ref = out / f"{stem}_{ff}_{mode}_pdb2pqr.pqr"
-            flags = ["--noopt"] if mode == "noopt" else []
+            flags = (["--noopt"] if mode == "noopt" else []) + termini
             r = subprocess.run([exe, f"--ff={ff.upper()}", *flags, "--drop-water", "--keep-chain", "--whitespace",
                                 pdb, str(ref)], capture_output=True, text=True)
             if r.returncode != 0:
@@ -43,7 +46,7 @@ def main() -> int:
                 bad += 1
                 continue
             try:
-                _, rep = prepare(pdb, ff, optimize=mode == "opt")
+                _, rep = prepare(pdb, ff, optimize=mode == "opt", neutral_nterm=a.neutraln, neutral_cterm=a.neutralc)
             except Exception as exc:  # noqa: BLE001 - report and continue
                 print(f"{stem:>12} {ff:>6} {mode:>5}: pbsolve failed: {exc!r}")
                 bad += 1
