@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## 0.2.1 — 2026-11-30
+
+pKa values of proteins from Poisson–Boltzmann electrostatics (ROADMAP 4.21).
+
 ### Added
 
 - `pbsolve.pka` (ROADMAP 4.21): pKa values by the method of Bashford &
