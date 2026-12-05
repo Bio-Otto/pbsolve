@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+## 0.2.2 — 2026-12-06
+
+A boundary-element solver: polar solvation on a triangulated surface,
+without a grid (ROADMAP 4.22, first stage).
+
 ### Added
 
 - `Solver.bem_solvation` (ROADMAP 4.22, stage A): ΔG_polar by the
