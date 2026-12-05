@@ -83,6 +83,7 @@ def _preload_nvrtc(major: int, prefix: str = sys.prefix) -> Optional[str]:
 
 from ._core import (  # noqa: E402
     _CUDA_MAJOR,
+    BemResult,
     ConvergenceError,
     GridSpec,
     PolarForces,
@@ -94,6 +95,7 @@ from ._core import (  # noqa: E402
     available_platforms,
     bjerrum_length,
     cuda_info,
+    icosphere,
     kt_kcal_per_mol,
     kt_kj_per_mol,
     TrajectoryReader,
@@ -126,6 +128,7 @@ from .timeseries import SeriesStatistics, series_statistics  # noqa: E402
 
 __all__ = [
     "ApolarEnergy",
+    "BemResult",
     "ConvergenceError",
     "ErrorEstimate",
     "GridSpec",
@@ -147,6 +150,7 @@ __all__ = [
     "bjerrum_length",
     "cuda_info",
     "estimate_error",
+    "icosphere",
     "interaction_energy",
     "interaction_entropy",
     "io",

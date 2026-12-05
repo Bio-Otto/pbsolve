@@ -769,6 +769,18 @@ no grid: treecode/FMM-accelerated BEM reaches virus-scale systems [Wilson,
 Geng & Krasny 2022; Wang, Cooper, Betcke & Barba 2021], and FEM–BEM coupling
 is efficient for small molecules [Bosy et al. 2024]. Needs a robust SES
 triangulation [Decherchi & Rocchia 2013 for the method].
+*Status (0.2.2): stage A done (the solver on a given surface).*
+* Stage A: `Solver.bem_solvation` (`bem.rs`) on a closed triangulated
+  surface: Juffer's derivative boundary integral equation, piecewise-constant
+  potential and normal derivative at the centroids, polar self-integrals,
+  GMRES; `pbsolve.icosphere`. First order with flat triangles (Kirkwood
+  sphere 3.7, 1.6, 0.7 % with 1280, 5120, 20480 triangles), salt alone
+  against Debye–Hückel, operator identities; 11/11 mutations
+  (docs/VALIDATION.md, "Boundary elements").
+* Stage B: molecular surfaces (an own triangulation of the solvent-excluded
+  surface) and comparison with the grid solver on proteins.
+* Stage C: treecode for the matrix–vector product (dense now: 4 s for 20480
+  triangles), then the ion-exclusion layer and curved elements.
 
 **4.23 Domain-decomposition linear PB (ddLPB).** Schwarz decomposition over
 atomic balls with spectral accuracy and no 3D grid [Quan, Stamm & Maday

@@ -189,6 +189,22 @@ class PolarGradient:
     result: PolarResult
     """The energy calculation (iterations, timings, grid)."""
 
+class BemResult:
+    """Polar solvation free energy by the boundary-element method (:meth:`Solver.bem_solvation`)."""
+
+    energy: float
+    """Polar solvation free energy ΔG_polar in kcal/mol."""
+    energy_kt: float
+    """Polar solvation free energy ΔG_polar in kT."""
+    iterations: int
+    """GMRES iterations."""
+    residual: float
+    """Final relative residual of GMRES."""
+    potential: npt.NDArray[np.float64]
+    """Potential inside the surface at every triangle's centroid in kT/e, shape (K,)."""
+    normal_derivative: npt.NDArray[np.float64]
+    """Its normal derivative (outward) at every centroid in kT/e/Å, shape (K,)."""
+
 class Solver:
     """Linearized Poisson–Boltzmann solver with APBS ``mg-auto`` style focusing.
 
@@ -578,6 +594,49 @@ class Solver:
             outside the grid.
         ConvergenceError
             If a linear solve does not converge.
+        """
+    def bem_solvation(
+        self,
+        coords: npt.ArrayLike,
+        charges: npt.ArrayLike,
+        vertices: npt.ArrayLike,
+        triangles: npt.ArrayLike,
+    ) -> BemResult:
+        """Polar solvation free energy ΔG_polar by the boundary-element method.
+
+        Solves the linearized Poisson–Boltzmann equation with unknowns only on a
+        closed triangulated surface (no grid, exact far field): the derivative
+        boundary integral equation of Juffer et al. (1991), the potential and its
+        normal derivative constant on each triangle, collocated at its centroid,
+        solved by GMRES. Uses ``pdie``, ``sdie``, the ions, ``temperature``,
+        ``tol`` and ``max_iter``; the salt fills everything outside the surface
+        (no ion-exclusion layer). Flat triangles make the energy first order in
+        the triangle size (a Born ion: 2.8 % off with 1280 triangles, 1.3 % with
+        5120). The cost grows as the square of the number of triangles.
+
+        Parameters
+        ----------
+        coords : array_like, shape (N, 3)
+            Charge positions in Å, inside the surface.
+        charges : array_like, shape (N,)
+            Charges in e.
+        vertices : array_like, shape (M, 3)
+            Surface vertices in Å.
+        triangles : array_like of int, shape (K, 3)
+            Vertex indices of each triangle, counter-clockwise seen from outside.
+
+        Returns
+        -------
+        BemResult
+
+        Raises
+        ------
+        ValueError
+            If the arrays do not match, a triangle is degenerate or refers to a
+            missing vertex, or a charge is not inside the surface (the surface's
+            solid angle seen from it is not 4π: not closed or not outward).
+        ConvergenceError
+            If GMRES does not converge.
         """
     def polar_solvation_batch(
         self,
@@ -969,6 +1028,34 @@ class TrajectoryReader:
     def __next__(
         self,
     ) -> tuple[npt.NDArray[np.float64], Optional[list[float]], Optional[float], Optional[int]]: ...
+
+def icosphere(
+    center: Sequence[float],
+    radius: float,
+    level: int,
+) -> tuple[npt.NDArray[np.float64], npt.NDArray[np.int64]]:
+    """A sphere triangulated from an icosahedron.
+
+    Every level splits each triangle in four (20·4^level triangles); the
+    vertices lie on the sphere and the triangles are counter-clockwise seen
+    from outside, as :meth:`Solver.bem_solvation` expects.
+
+    Parameters
+    ----------
+    center : array_like, shape (3,)
+        Centre in Å.
+    radius : float
+        Radius in Å.
+    level : int
+        Number of subdivisions.
+
+    Returns
+    -------
+    vertices : numpy.ndarray, shape (M, 3)
+        Vertex positions in Å.
+    triangles : numpy.ndarray of int64, shape (K, 3)
+        Vertex indices of each triangle.
+    """
 
 def read_pqr(
     path: str | PathLike[str],

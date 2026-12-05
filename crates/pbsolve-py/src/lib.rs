@@ -5,6 +5,7 @@
 use numpy::ndarray::ArrayView2;
 use numpy::{PyArray1, PyArray2, PyArray3, PyArrayMethods, PyReadonlyArray1, PyReadonlyArray2, PyReadonlyArray3};
 use pbsolve_core::batch::{calculation_device_bytes, device_workers, polar_solvation_batch as core_batch, Job};
+use pbsolve_core::bem::{bem_polar_solvation, icosphere as core_icosphere, SurfaceMesh};
 use pbsolve_core::charge::spread_charges_with;
 use pbsolve_core::membrane::{Membrane, GREENE_2019};
 use pbsolve_core::molecule::{atoms_from_arrays, read_pqr as core_read_pqr};
@@ -156,6 +157,45 @@ impl Engine {
     }
 }
 
+/// Vertices (M, 3) and triangles (K, 3) of a surface.
+type MeshArrays = (Py<PyArray2<f64>>, Py<PyArray2<i64>>);
+
+/// A sphere triangulated from an icosahedron.
+///
+/// Every level splits each triangle in four (20·4^level triangles); the
+/// vertices lie on the sphere and the triangles are counter-clockwise seen
+/// from outside, as :meth:`Solver.bem_solvation` expects.
+///
+/// Parameters
+/// ----------
+/// center : array_like, shape (3,)
+///     Centre in Å.
+/// radius : float
+///     Radius in Å.
+/// level : int
+///     Number of subdivisions.
+///
+/// Returns
+/// -------
+/// vertices : numpy.ndarray, shape (M, 3)
+///     Vertex positions in Å.
+/// triangles : numpy.ndarray of int64, shape (K, 3)
+///     Vertex indices of each triangle.
+#[pyfunction]
+#[pyo3(signature = (center, radius, level))]
+fn icosphere(py: Python<'_>, center: [f64; 3], radius: f64, level: usize) -> PyResult<MeshArrays> {
+    if radius.is_nan() || radius <= 0.0 || level > 8 {
+        return Err(PyValueError::new_err(
+            "icosphere needs a positive radius and level <= 8",
+        ));
+    }
+    let m = core_icosphere(center, radius, level);
+    let (nv, nt) = (m.vertices.len(), m.triangles.len());
+    let v = PyArray1::from_vec(py, m.vertices.into_iter().flatten().collect()).reshape([nv, 3])?;
+    let t = PyArray1::from_vec(py, m.triangles.into_iter().flatten().map(|i| i as i64).collect()).reshape([nt, 3])?;
+    Ok((v.unbind(), t.unbind()))
+}
+
 /// Platforms usable in this process, fastest first (e.g. ``["CUDA", "CPU"]``).
 #[pyfunction]
 fn available_platforms() -> Vec<&'static str> {
@@ -208,6 +248,28 @@ fn coords_from(view: ArrayView2<'_, f64>) -> PyResult<Vec<[f64; 3]>> {
         )));
     }
     Ok(view.rows().into_iter().map(|r| [r[0], r[1], r[2]]).collect())
+}
+
+/// A triangulated surface from (M, 3) vertices and (K, 3) vertex indices.
+fn mesh_from(vertices: &PyReadonlyArray2<'_, f64>, triangles: &PyReadonlyArray2<'_, i64>) -> PyResult<SurfaceMesh> {
+    let tri = triangles.as_array();
+    if tri.ncols() != 3 {
+        return Err(PyValueError::new_err(format!(
+            "triangles must have shape (K, 3), got {:?}",
+            tri.shape()
+        )));
+    }
+    if tri.iter().any(|&v| v < 0) {
+        return Err(PyValueError::new_err("triangle vertex indices must not be negative"));
+    }
+    Ok(SurfaceMesh {
+        vertices: coords_from(vertices.as_array())?,
+        triangles: tri
+            .rows()
+            .into_iter()
+            .map(|r| [r[0], r[1], r[2]].map(|v| v as usize))
+            .collect(),
+    })
 }
 
 fn atoms_from(
@@ -538,6 +600,30 @@ struct PyPolarGradient {
 impl PyPolarGradient {
     fn __repr__(&self) -> String {
         format!("PolarGradient(energy={:.4} kcal/mol)", self.energy)
+    }
+}
+
+/// Polar solvation free energy by the boundary-element method (:meth:`Solver.bem_solvation`).
+#[pyclass(name = "BemResult", module = "pbsolve", frozen, get_all)]
+struct PyBemResult {
+    /// Polar solvation free energy ΔG_polar in kcal/mol.
+    energy: f64,
+    /// Polar solvation free energy ΔG_polar in kT.
+    energy_kt: f64,
+    /// GMRES iterations.
+    iterations: usize,
+    /// Final relative residual of GMRES.
+    residual: f64,
+    /// Potential inside the surface at every triangle's centroid in kT/e, shape (K,).
+    potential: Py<PyArray1<f64>>,
+    /// Its normal derivative (outward) at every centroid in kT/e/Å, shape (K,).
+    normal_derivative: Py<PyArray1<f64>>,
+}
+
+#[pymethods]
+impl PyBemResult {
+    fn __repr__(&self) -> String {
+        format!("BemResult(energy={:.4} kcal/mol)", self.energy)
     }
 }
 
@@ -1326,6 +1412,67 @@ impl PySolver {
         })
     }
 
+    /// Polar solvation free energy ΔG_polar by the boundary-element method.
+    ///
+    /// Solves the linearized Poisson–Boltzmann equation with unknowns only on a
+    /// closed triangulated surface (no grid, exact far field): the derivative
+    /// boundary integral equation of Juffer et al. (1991), the potential and its
+    /// normal derivative constant on each triangle, collocated at its centroid,
+    /// solved by GMRES. Uses ``pdie``, ``sdie``, the ions, ``temperature``,
+    /// ``tol`` and ``max_iter``; the salt fills everything outside the surface
+    /// (no ion-exclusion layer). Flat triangles make the energy first order in
+    /// the triangle size (a Born ion: 2.8 % off with 1280 triangles, 1.3 % with
+    /// 5120). The cost grows as the square of the number of triangles.
+    ///
+    /// Parameters
+    /// ----------
+    /// coords : array_like, shape (N, 3)
+    ///     Charge positions in Å, inside the surface.
+    /// charges : array_like, shape (N,)
+    ///     Charges in e.
+    /// vertices : array_like, shape (M, 3)
+    ///     Surface vertices in Å.
+    /// triangles : array_like of int, shape (K, 3)
+    ///     Vertex indices of each triangle, counter-clockwise seen from outside.
+    ///
+    /// Returns
+    /// -------
+    /// BemResult
+    ///
+    /// Raises
+    /// ------
+    /// ValueError
+    ///     If the arrays do not match, a triangle is degenerate or refers to a
+    ///     missing vertex, or a charge is not inside the surface (the surface's
+    ///     solid angle seen from it is not 4π: not closed or not outward).
+    /// ConvergenceError
+    ///     If GMRES does not converge.
+    #[pyo3(signature = (coords, charges, vertices, triangles))]
+    fn bem_solvation(
+        &self,
+        py: Python<'_>,
+        coords: PyReadonlyArray2<'_, f64>,
+        charges: PyReadonlyArray1<'_, f64>,
+        vertices: PyReadonlyArray2<'_, f64>,
+        triangles: PyReadonlyArray2<'_, i64>,
+    ) -> PyResult<PyBemResult> {
+        let xyz = coords_from(coords.as_array())?;
+        let q = charges.as_array().to_vec();
+        let atoms = atoms_from_arrays(&xyz, &q, &vec![0.0; q.len()]).map_err(to_py)?;
+        let mesh = mesh_from(&vertices, &triangles)?;
+        let res = py
+            .detach(|| bem_polar_solvation(&mesh, &atoms, &self.params))
+            .map_err(to_py)?;
+        Ok(PyBemResult {
+            energy: res.energy_kcal,
+            energy_kt: res.energy_kt,
+            iterations: res.iterations,
+            residual: res.residual,
+            potential: PyArray1::from_vec(py, res.potential).unbind(),
+            normal_derivative: PyArray1::from_vec(py, res.normal_derivative).unbind(),
+        })
+    }
+
     /// ΔG_polar in kcal/mol for every frame of a trajectory.
     ///
     /// The energies do not depend on ``workers`` and equal those of
@@ -2092,7 +2239,9 @@ fn _core(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_class::<PyPolarResult>()?;
     m.add_class::<PyPolarForces>()?;
     m.add_class::<PyPolarGradient>()?;
+    m.add_class::<PyBemResult>()?;
     m.add_function(wrap_pyfunction!(available_platforms, m)?)?;
+    m.add_function(wrap_pyfunction!(icosphere, m)?)?;
     m.add_function(wrap_pyfunction!(cuda_info, m)?)?;
     m.add_function(wrap_pyfunction!(sasa, m)?)?;
     m.add_function(wrap_pyfunction!(_apolar_terms, m)?)?;

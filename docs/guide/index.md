@@ -19,6 +19,7 @@ solver
 platforms
 many
 pka
+bem
 files
 cli
 apbs

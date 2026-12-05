@@ -29,6 +29,7 @@ pub mod apolar;
 pub mod autogrid;
 pub mod backend;
 pub mod batch;
+pub mod bem;
 pub mod boundary;
 pub mod charge;
 pub mod coulomb;

@@ -2,6 +2,19 @@
 
 ## Unreleased
 
+### Added
+
+- `Solver.bem_solvation` (ROADMAP 4.22, stage A): ΔG_polar by the
+  boundary-element method on a closed triangulated surface, with no grid
+  and an exact far field. Juffer's derivative boundary integral equation,
+  the potential and its normal derivative constant on each triangle,
+  collocated at the centroids and solved by GMRES; the result
+  (`BemResult`) also holds both at every centroid. `pbsolve.icosphere`
+  triangulates spheres. First order with flat triangles: a Kirkwood sphere
+  is 3.7, 1.6 and 0.7 % off with 1280, 5120 and 20480 triangles, the error
+  halving with each refinement. The cost grows as the square of the number
+  of triangles; molecular surfaces and a treecode come next.
+
 ## 0.2.1 — 2026-11-30
 
 pKa values of proteins from Poisson–Boltzmann electrostatics (ROADMAP 4.21).

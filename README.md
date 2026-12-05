@@ -44,6 +44,10 @@ solution methods and integrations can be added.
   Karplus; PARSE charges of both states, measured model pKa values, exact
   or Monte Carlo titration), a research tool compared with experiment and
   PROPKA.
+* **Boundary elements** — `Solver.bem_solvation` solves the same equation
+  with unknowns only on a closed triangulated surface: no grid, exact far
+  field (first stage: the surface is yours, e.g. `pbsolve.icosphere`;
+  molecular surfaces and a treecode are next).
 * **Gaussian dielectric** — `surface="gauss"` grades ε from the atoms'
   Gaussian densities instead of a surface (Li et al. 2013), with ions kept
   out by their Born energy; the reference state keeps the molecule's interior

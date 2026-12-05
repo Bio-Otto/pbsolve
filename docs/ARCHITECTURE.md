@@ -15,6 +15,7 @@ crates/pbsolve-py       thin bindings: argument conversion + platform selection
 crates/pbsolve-core     ALL physics + CPU backend (rayon)      crates/pbsolve-cuda
         │   grid, surfaces, charges, boundaries,                CUDA backend: cudarc,
         │   operator, focusing, energies, PCG     ◄── Backend ──  NVRTC kernels
+        │   boundary elements (host only)
 ```
 
 Input path: any supported file → `pbsolve.io.Molecule` (charges from the
@@ -126,6 +127,15 @@ LPBE in APBS' dimensionless form (u in kT/e, lengths in Å):
   over atoms and boundary nodes. `pbsolve.torch` (`torch.autograd.Function`)
   and `pbsolve.jax` (`jax.custom_vjp` around `jax.pure_callback`) wrap it as
   a differentiable function; arrays go to the host and back.
+* **Boundary elements** (`bem.rs`, `bem_polar_solvation`): a second solver
+  of the same LPBE with unknowns on a closed triangulated surface (Juffer's
+  derivative boundary integral equation, constant f and h per triangle,
+  centroid collocation). `Panel` holds each triangle's 1- and 7-point
+  quadrature, chosen by distance, and the self terms in polar coordinates;
+  `System::apply` is the dense matrix–vector product (rayon over rows, fixed
+  order of sums) inside a restarted GMRES with a Jacobi preconditioner. Host
+  only, independent of the grid and the `Backend`; `icosphere` makes test
+  surfaces.
 * **Non-polar terms** (`apolar.rs`, `pbsolve.apolar_energy`): APBS
   `apolar`'s area (reference-sphere points on r + srad, the surface code's
   `Accessibility` test), volume (trapezoidal rule over APBS' cell-list box)

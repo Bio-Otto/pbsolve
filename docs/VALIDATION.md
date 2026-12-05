@@ -95,6 +95,7 @@ should update the status table below.
 | MM-PBSA benchmark (0.1.7, ROADMAP 4.19): `scripts/binding_benchmark.py` | Open Force Field protein–ligand benchmark, 14 targets, 359 ligands, single minimised structures: mean Pearson R 0.60 at interior dielectric 2 (ρ 0.63, τ 0.48; 0.28 on the poses as given); per-residue dielectrics 0.59, fractional interface 0.59, Gaussian dielectric 0.48, dispersion term 0.37; APBS 3.4.1 = pbsolve on mcl1 to 0.0002 kcal/mol (same R); 1.7–11.5 s per calculation on a shared CPU; see *Binding benchmark against experiment* |
 | Exact gradients (0.1.8–0.2.0, ROADMAP 4.20): `Solver.polar_gradient`, `pbsolve.torch`, `pbsolve.jax` | energy = `polar_solvation` bit for bit; 1YCR (two focusing levels): dΔG/dq against central differences ≤ 4.1e-9 of the largest derivative (`mol`/`mdh`, fractional/`mdh-fast`, `spl2`/`sdh`), dΔG/dpdie and dΔG/dsdie ≤ 2.4e-8 relative, positions and radii (`spl2`) ≤ 2e-7 of the largest, their sum = a rigid shift's derivative to 2e-6; Σ q ∂ΔG/∂q = 2ΔG to 4e-13; one level with `zero`: the reaction potential and minus `polar_forces` (1e-9); `polar_forces` unchanged bit for bit and within 5.3e-4 kcal/mol/Å of the exact derivative; 24/24 mutations; 2.1–2.2× the energy's time; PyTorch and JAX gradients = `polar_gradient`'s bit for bit (`jit`, `vmap`); see *Exact gradients* |
 | pKa values (0.2.1, ROADMAP 4.21): `pbsolve.pka` | site terms = energy differences (1e-8), uniform dielectric: Coulomb's law (1e-12), two charges in water: Coulomb/Debye–Hückel within 10 % independent of pdie, Henderson–Hasselbalch and partition functions exact, Monte Carlo vs exact ≤ 0.015; neutral termini byte-identical to pdb2pqr 3.8.0; ten proteins of PKAD-2 (186 values): RMSE 1.39 (pdie 20), 1.62 (8), 2.59 (4) against null model 1.16 and PROPKA 0.82, His 0.75 (null 0.88, PROPKA 0.97); 9/9 mutations; see *pKa values* |
+| Boundary elements (0.2.2, ROADMAP 4.22 stage A): `Solver.bem_solvation` | Born ion (ε 1 and 2, with and without salt) and Kirkwood sphere (three charges, 0 and 0.15 M): first order, error halving per refinement (Kirkwood 3.7, 1.6, 0.7 % with 1280, 5120, 20480 triangles); salt alone (pdie = sdie) vs Debye–Hückel 0.17 %; double layer of a constant −½ (2.5e-4); single-layer row vs 64-fold quadrature (5e-4); symmetry and translation (1e-8); 11/11 mutations; see *Boundary elements* |
 
 ### APBS parity: 1YCR (h ≈ 0.46/0.46/0.38 Å, dime 129³, 2 focusing levels, `cfac 1.7`, `fadd 20`)
 
@@ -4748,6 +4749,57 @@ from every method:
 
 **Not yet.** Tautomers of the neutral states, conformational averaging,
 metal ions and ligands, GPU timings.
+
+## Boundary elements (`Solver.bem_solvation`, ROADMAP 4.22)
+
+**Change (stage A).** `bem.rs` solves the linearized PB equation on a closed
+triangulated surface: the derivative boundary integral equation of Juffer
+et al. (1991) for the potential and its normal derivative inside, constant on
+each triangle and collocated at the centroids, GMRES(60) with a Jacobi
+preconditioner. Self terms in polar coordinates (closed form in the radius,
+16 Gauss–Legendre points per edge in the angle); 7-point Dunavant rule within
+four triangle sizes, the centroid beyond. Charges must be inside the surface
+(solid angle 4π, which also rejects open or inward surfaces). The surface
+is the caller's: `pbsolve.icosphere` for spheres; molecular surfaces are
+stage B.
+
+**Checks (`bem::tests`, `tests/test_bem.py`).**
+
+| Case (icosphere levels 2, 3, 4) | Relative error | Order |
+|---|---|---|
+| Born ion a = 2, ε 1, no salt | 6.6, 2.8, 1.3 % | 1.2 |
+| Born ion a = 2, pdie 2, 0.15 M | 6.6, 2.8, 1.3 % | 1.2 |
+| salt alone (pdie = sdie = 78.54), a = 4, 0.15 M | 3.9, 0.68, 0.17 % | 2–2.5 |
+| Kirkwood, three off-centre charges, a = 3, pdie 2, 0 M (and level 5) | 8.7, 3.7, 1.6 (0.7) % | 1.2 |
+| Kirkwood, the same at 0.15 M | 8.7, 3.7, 1.6 (0.7) % | 1.2 |
+
+The salt is outside the surface (no Stern layer: `ion_radius=0` in
+`kirkwood_energy`). The error is the same for every ε and κ: flat triangles
+lose the curvature inside each triangle in the normal-derivative equation,
+and the energy comes out too negative (the inscribed polyhedron). 2E(l+1) −
+E(l) from levels 4 and 5 is within 0.12 % of Kirkwood.
+
+* Operator identities on an icosphere: the double layer of a constant is −½
+  at every centroid (worst 2.5e-4 at level 3; one quadrature point
+  everywhere: 1.5e-2); the single-layer difference (κ = 1 Å⁻¹) against every
+  triangle split 64 times with 7 points (5e-4, from the one-point rule
+  beyond four sizes; without the self term 1.1e-2).
+* ΔG is quadratic in the charges (the cross term changes sign with one
+  charge, 1e-8) and does not change when everything is translated (1e-9).
+* Refused: charges outside, inward triangles, wrong shapes, negative or
+  missing vertex indices, degenerate triangles.
+* Splitting the nearer triangles in four (28 points) moved the energies by
+  1e-4 relative, far below the discretisation error; it was dropped.
+* **Mutations** (11): every kernel term and its sign, both self terms and
+  their formulas, the κ terms of the hypersingular kernel, one quadrature
+  point everywhere: all caught.
+* **Cost** (18 CPU threads, dense matrix–vector products in GMRES, 9
+  iterations): 0.3 s with 5120 triangles, 4 s with 20480; quadratic in the
+  number of triangles.
+
+**Not yet.** Molecular surfaces (stage B: triangulation and comparison with
+the grid solver on proteins), a treecode for large surfaces (stage C), the
+ion-exclusion layer, curved elements.
 
 ## Sensitivity of the sharp dielectric boundary
 
