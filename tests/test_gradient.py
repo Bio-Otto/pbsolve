@@ -61,6 +61,41 @@ def test_dielectric_derivatives_equal_central_differences():
             assert getattr(g, name) == pytest.approx((up - down) / (2 * h), rel=1e-6), (extra, name)
 
 
+def test_map_derivatives_obey_euler_and_give_the_sdie_derivative():
+    # Scaling every ε and κ̄² by s scales the solvated energy by 1/s (bcfl "zero",
+    # through every level): Σ ε ∂G/∂ε + Σ κ̄² ∂G/∂κ̄² = −G_solvated. The layout is Solver.maps'.
+    x, q, r = synthetic_molecule()
+    for extra in (dict(), dict(surface="spl2"), dict(interface="fractional")):
+        kw = {**KW, "bcfl": "zero", **extra}
+        s = pbsolve.Solver(**kw)
+        grid = s.make_grid(x, r)
+        harmonic = "interface" in extra  # ε is not linear in sdie there
+        wrt = ("maps",) if harmonic else ("maps", "dielectric_constants")
+        g = s.polar_gradient(x, q, r, grid=grid, wrt=wrt)
+        assert g.energy == s.polar_solvation(x, q, r, grid=grid).energy
+        assert len(g.maps) == len(grid.levels)
+        euler = dsdie = 0.0
+        for level, m in enumerate(g.maps):
+            ref = s.maps(x, q, r, grid=grid, level=level)
+            for key in ("dims", "spacing", "origin"):
+                assert m[key] == ref[key]
+            for key in ("eps_x", "eps_y", "eps_z", "kappa_sq"):
+                assert m[key].shape == ref[key].shape
+                euler += np.sum(m[key] * ref[key])
+            for key in ("eps_x", "eps_y", "eps_z"):  # ε = pdie + (sdie − pdie) H on these surfaces
+                dsdie += np.sum(m[key] * (ref[key] - kw["pdie"]) / (78.54 - kw["pdie"]))
+        kt = g.result.energy / g.result.energy_kt
+        assert euler == pytest.approx(-g.result.solvated_kt * kt, rel=1e-11), extra
+        if g.sdie is not None:
+            assert dsdie == pytest.approx(g.sdie, rel=1e-11), extra
+    # Any boundary condition and per-atom dielectrics; an unknown name lists "maps".
+    s = pbsolve.Solver(**{**KW, "bcfl": "sdh"})
+    m = s.polar_gradient(x, q, r, dielectrics=np.full(len(q), 3.0), wrt=["maps"]).maps
+    assert np.isfinite(m[-1]["eps_x"]).all() and np.abs(m[-1]["kappa_sq"]).max() > 0
+    with pytest.raises(ValueError, match="'radii' or 'maps'"):
+        s.polar_gradient(x, q, r, wrt=["eps"])
+
+
 def test_per_atom_dielectrics_give_charge_derivatives():
     x, q, r = synthetic_molecule()
     s = pbsolve.Solver(**{**KW, "ionic_strength": 0.0})

@@ -124,9 +124,12 @@ LPBE in APBS' dimensionless form (u in kT/e, lengths in Å):
   `ionic_boundary_sums`: λ and u, plus a fourth component, the radius
   derivative = ∇ ln S along the radius); the forces call them with u, u and
   stay bit-identical. One state at a time; the `mdh` term is a direct sum
-  over atoms and boundary nodes. `pbsolve.torch` (`torch.autograd.Function`)
-  and `pbsolve.jax` (`jax.custom_vjp` around `jax.pure_callback`) wrap it as
-  a differentiable function; arrays go to the host and back.
+  over atoms and boundary nodes. The map derivatives (`wrt.maps`,
+  `MapGradient`) keep every summand instead of the sum: −c_a Δλ Δu per face
+  and −V λ u per node of the solvated state, per level. `pbsolve.torch`
+  (`torch.autograd.Function`) and `pbsolve.jax` (`jax.custom_vjp` around
+  `jax.pure_callback`) wrap it as a differentiable function; arrays go to
+  the host and back.
 * **Boundary elements** (`bem.rs`, `bem_polar_solvation`): a second solver
   of the same LPBE with unknowns on a closed triangulated surface (Juffer's
   derivative boundary integral equation, constant f and h per triangle,

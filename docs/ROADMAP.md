@@ -720,6 +720,14 @@ models are separate, optional packages.
   through NumPy, not DLPack: a few kilobytes per molecule against the linear
   solves, so zero-copy device arrays would gain nothing until potentials on
   the grid are exchanged, which nothing needs yet.
+* Coefficient maps (0.2.3, `wrt=("maps",)`): dΔG_polar/dε of every face and
+  dΔG_polar/dκ̄² of every node of the solvated state's maps on every level,
+  laid out as `Solver.maps`; one summand of the existing sums each, for every
+  surface, boundary condition and per-atom dielectric. The general form of
+  the dielectric derivatives: any parameter that shapes the maps gets its
+  derivative by the chain rule. Central differences to 1e-9 (faces) and
+  2e-7 (κ̄²), Euler's relation Σ p ∂G/∂p = −G_solvated to 3e-15 on 1YCR,
+  about 2 % more time.
 * Not covered: `npbe`/`smpbe` with ions (the adjoint of the Newton system),
   membranes, lateral periods, `coulomb="analytic"`.
 

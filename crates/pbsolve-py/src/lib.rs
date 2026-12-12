@@ -21,7 +21,7 @@ use pbsolve_core::{
 use pyo3::create_exception;
 use pyo3::exceptions::{PyOSError, PyRuntimeError, PyValueError};
 use pyo3::prelude::*;
-use pyo3::types::PyDict;
+use pyo3::types::{PyDict, PyList};
 use std::borrow::Cow;
 
 create_exception!(
@@ -592,6 +592,10 @@ struct PyPolarGradient {
     positions: Option<Py<PyArray2<f64>>>,
     /// dΔG_polar/d radius of every atom in kcal/mol/Å, shape (N,) (None unless ``wrt`` has "radii").
     radii: Option<Py<PyArray1<f64>>>,
+    /// dΔG_polar with respect to the solvated state's coefficient maps, one dict per focusing level,
+    /// coarsest first, laid out as :meth:`Solver.maps`: ``eps_x``, ``eps_y``, ``eps_z`` in kcal/mol,
+    /// ``kappa_sq`` in kcal/mol·Å², and the level's grid (None unless ``wrt`` has "maps").
+    maps: Option<Py<PyList>>,
     /// The energy calculation (iterations, timings, grid).
     result: Py<PyPolarResult>,
 }
@@ -1344,6 +1348,10 @@ impl PySolver {
     ///     * "radii": every atom's radius, with the same needs. Atoms of radius
     ///       0 do not shape the surface; only the boundary condition sees their
     ///       radius.
+    ///     * "maps": every value of the solvated state's coefficient maps (ε on
+    ///       every face, κ̄² on every node) on every focusing level, for any
+    ///       ``surface``, ``bcfl`` and ``dielectrics``: the sensitivity of the
+    ///       energy to the dielectric model. Memory: four arrays per level.
     ///
     /// Returns
     /// -------
@@ -1376,9 +1384,10 @@ impl PySolver {
                 "dielectric_constants" => what.dielectric_constants = true,
                 "positions" => what.positions = true,
                 "radii" => what.radii = true,
+                "maps" => what.maps = true,
                 other => {
                     return Err(PyValueError::new_err(format!(
-                        "unknown wrt '{other}' (expected 'dielectric_constants', 'positions' or 'radii')"
+                        "unknown wrt '{other}' (expected 'dielectric_constants', 'positions', 'radii' or 'maps')"
                     )))
                 }
             }
@@ -1401,6 +1410,21 @@ impl PySolver {
             ),
             None => None,
         };
+        let maps = match &res.maps {
+            Some(levels) => {
+                let list = PyList::empty(py);
+                for m in levels {
+                    let d = grid_dict(py, &m.grid)?;
+                    d.set_item("eps_x", to_numpy(py, m.grid.dims, &m.eps[0])?)?;
+                    d.set_item("eps_y", to_numpy(py, m.grid.dims, &m.eps[1])?)?;
+                    d.set_item("eps_z", to_numpy(py, m.grid.dims, &m.eps[2])?)?;
+                    d.set_item("kappa_sq", to_numpy(py, m.grid.dims, &m.kappa_sq)?)?;
+                    list.append(d)?;
+                }
+                Some(list.unbind())
+            }
+            None => None,
+        };
         Ok(PyPolarGradient {
             energy: res.solvation.energy_kcal,
             charges: PyArray1::from_vec(py, res.charges).unbind(),
@@ -1408,6 +1432,7 @@ impl PySolver {
             sdie,
             positions,
             radii: res.radii.map(|v| PyArray1::from_vec(py, v).unbind()),
+            maps,
             result: Py::new(py, PyPolarResult::from_core(py, res.solvation, self.engine.platform()))?,
         })
     }

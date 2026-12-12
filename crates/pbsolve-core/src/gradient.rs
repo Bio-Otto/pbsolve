@@ -36,6 +36,9 @@
 //! sharp and the spline surfaces (H = ε₁₂ − 1), ε = 1/((1 − θ)/pdie + θ/sdie)
 //! with the fractional interface (θ = 2 − 2/ε₁₂). κ̄² does not depend on
 //! them; the `mdh` boundary does (1/ε, and κ = √(κ̄²/ε) in the solvated state).
+//! The derivative with respect to every value of the solvated state's maps is
+//! a single summand (`wrt.maps`): dG/dε_f = −c_a (λ_i − λ_j)(u_i − u_j) and
+//! dG/dκ̄²_n = −V λ_n u_n (V: the cell volume), on every level.
 
 use crate::autogrid::GridSpec;
 use crate::backend::Backend;
@@ -72,6 +75,24 @@ pub struct PolarGradient {
     pub positions: Option<Vec<[f64; 3]>>,
     /// dΔG_polar/d radius of every atom in kcal/mol/Å, if asked for.
     pub radii: Option<Vec<f64>>,
+    /// dΔG_polar/d(coefficient maps) of the solvated state on every focusing
+    /// level, coarsest first, if asked for.
+    pub maps: Option<Vec<MapGradient>>,
+}
+
+/// The derivative of ΔG_polar with respect to one level's coefficient maps
+/// of the solvated state (the reference state's maps are pdie and 0
+/// everywhere and do not enter).
+#[derive(Clone, Debug)]
+pub struct MapGradient {
+    /// The level's grid.
+    pub grid: Grid,
+    /// dΔG/dε of the faces i+½, j+½, k+½ (layout of
+    /// [`crate::CoefficientMaps`]) in kcal/mol; 0 on the faces that do
+    /// not exist (last plane of each axis).
+    pub eps: [Vec<f64>; 3],
+    /// dΔG/dκ̄² of every node in kcal/mol·Å²; 0 on the boundary nodes.
+    pub kappa_sq: Vec<f64>,
 }
 
 /// What [`polar_gradient`] differentiates besides the charges.
@@ -83,17 +104,22 @@ pub struct Wrt {
     pub positions: bool,
     /// Every atom's radius (spline surfaces).
     pub radii: bool,
+    /// Every face's ε and every node's κ̄² of the solvated state's maps, on
+    /// every level (any surface).
+    pub maps: bool,
 }
 
 /// [`crate::pb::polar_solvation`] and its gradient with respect to every
 /// atom's charge and, as `wrt` asks, to pdie and sdie, the atoms' positions
-/// and their radii: exact for the discrete energy, through every focusing
+/// and their radii, or every value of the solvated state's coefficient maps
+/// on every level: exact for the discrete energy, through every focusing
 /// level and the outer boundary condition (`mdh-fast` is differentiated as
 /// `mdh`, which it reproduces to 1e-10). Needs the linearized equation and
 /// `coulomb = grid`, no membrane and no lateral period. The dielectric
 /// derivatives need surface `mol`, `vdw`, `spl2` or `spl4` without per-atom
 /// dielectrics, positions and radii a spline surface (`spl2`, `spl4`), and
-/// both `bcfl` `zero`, `mdh` or `mdh-fast`. Costs about twice the energy: one
+/// both `bcfl` `zero`, `mdh` or `mdh-fast`; the maps any surface and
+/// boundary condition. Costs about twice the energy: one
 /// adjoint solve per level and state.
 pub fn polar_gradient<B: Backend>(
     be: &B,
@@ -158,6 +184,18 @@ pub fn polar_gradient<B: Backend>(
         radii: wrt
             .radii
             .then(|| dsolv.radii.iter().zip(&dref.radii).map(|(s, r)| (s - r) * kt).collect()),
+        maps: wrt.maps.then(|| {
+            dsolv
+                .maps
+                .into_iter()
+                .rev()
+                .map(|m| MapGradient {
+                    eps: m.eps.map(|v| v.into_iter().map(|x| x * kt).collect()),
+                    kappa_sq: m.kappa_sq.into_iter().map(|x| x * kt).collect(),
+                    ..m
+                })
+                .collect()
+        }),
     })
 }
 
@@ -228,6 +266,8 @@ struct StateGradient {
     dielectrics: [f64; 2],
     positions: Vec<[f64; 3]>,
     radii: Vec<f64>,
+    /// Finest level first, solvated state only, in kT.
+    maps: Vec<MapGradient>,
 }
 
 /// g on the boundary nodes (in `boundary_indices` order) as a full-length vector.
@@ -325,6 +365,7 @@ impl State {
             dielectrics: [0.0; 2],
             positions: vec![[0.0; 3]; atoms.len()],
             radii: vec![0.0; atoms.len()],
+            maps: Vec::new(),
         };
         if wrt.positions {
             // ½ (∂w/∂r)ᵀ u_L: the energy weights move with the atoms
@@ -362,6 +403,9 @@ impl State {
             }
             for (d, w) in out.charges.iter_mut().zip(weighted(grid, params.chgm, &lambda)?) {
                 *d += source * w;
+            }
+            if wrt.maps && surf.is_some() {
+                out.maps.push(map_gradient(grid, &lambda, &level.u));
             }
             if wrt.dielectric_constants {
                 let face = face_derivatives(grid, atoms, params, surf, &eps);
@@ -532,6 +576,35 @@ fn face_sums(grid: &Grid, face: &FaceDerivatives, lambda: &[f64], u: &[f64]) -> 
     planes.iter().fold([0.0; 2], |acc, p| [acc[0] + p[0], acc[1] + p[1]])
 }
 
+/// −λᵀ(∂A/∂p)u for every map value p of one level: −c_a (λ_i − λ_j)(u_i − u_j)
+/// for the face between nodes i and j (stored at i, the lower one) and
+/// −V λ_n u_n for κ̄² at node n (V: the cell volume), in kT.
+fn map_gradient(grid: &Grid, lambda: &[f64], u: &[f64]) -> MapGradient {
+    let coef = StencilOperator::face_coefficients(grid);
+    let vol = grid.cell_volume();
+    let [nx, ny, _] = grid.dims;
+    let stride = [1, nx, nx * ny];
+    let eps = [0, 1, 2].map(|a| {
+        (0..grid.len())
+            .into_par_iter()
+            .map(|c| {
+                let (i, j, k) = grid.ijk(c);
+                if [i, j, k][a] + 1 >= grid.dims[a] {
+                    return 0.0;
+                }
+                let n = c + stride[a];
+                -coef[a] * (lambda[c] - lambda[n]) * (u[c] - u[n])
+            })
+            .collect()
+    });
+    let kappa_sq = lambda.par_iter().zip(u).map(|(l, v)| -vol * l * v).collect();
+    MapGradient {
+        grid: grid.clone(),
+        eps,
+        kappa_sq,
+    }
+}
+
 /// c_b = r_b + Σ_{neighbours i} c_a ε_f λ_i at every boundary node b (λ is
 /// zero on the boundary), in `boundary` order.
 fn boundary_cotangent(grid: &Grid, boundary: &[usize], eps: &[Vec<f64>; 3], lambda: &[f64], r: &[f64]) -> Vec<f64> {
@@ -685,6 +758,7 @@ mod tests {
     use crate::cpu::CpuBackend;
     use crate::params::{ChargeMethod, Equation};
     use crate::pb::{polar_solvation, solve_focused};
+    use crate::surface::CoefficientMaps;
 
     fn atoms() -> Vec<Atom> {
         let atom = |position, charge, radius| Atom {
@@ -1083,5 +1157,146 @@ mod tests {
             },
             false
         ));
+    }
+
+    fn maps_only() -> Wrt {
+        Wrt {
+            maps: true,
+            ..Wrt::default()
+        }
+    }
+
+    /// Scaling every ε and κ̄² by s scales the solvated energy by 1/s (bcfl
+    /// zero, through every level): Σ ε ∂G/∂ε + Σ κ̄² ∂G/∂κ̄² = −G_solvated, for
+    /// any surface. And Σ (∂ε_f/∂sdie) ∂G/∂ε_f is the sdie derivative.
+    #[test]
+    fn the_map_derivatives_obey_euler_and_give_the_sdie_derivative() {
+        let atoms = atoms();
+        let spec = focused();
+        let zero = PbParams {
+            bcfl: BoundaryCondition::Zero,
+            ..params()
+        };
+        let cases = [
+            zero.clone(),
+            PbParams {
+                interface: InterfaceMethod::Fractional,
+                ..zero.clone()
+            },
+            PbParams {
+                surface: SurfaceMethod::Spline2,
+                ..zero.clone()
+            },
+            PbParams {
+                surface: SurfaceMethod::Gaussian,
+                ..zero.clone()
+            },
+            PbParams {
+                atom_pdie: Some(vec![2.0, 4.0, 1.0, 8.0, 3.0].into()),
+                ..zero
+            },
+        ];
+        for (n, params) in cases.iter().enumerate() {
+            let sdie = n < 3;
+            let wrt = Wrt {
+                dielectric_constants: sdie,
+                ..maps_only()
+            };
+            let g = polar_gradient(&CpuBackend::new(), &atoms, params, &spec, wrt).unwrap();
+            let maps = g.maps.as_ref().unwrap();
+            let levels = spec.levels().unwrap();
+            assert_eq!(maps.len(), levels.len());
+            let surf = MolecularSurface::for_params(&atoms, params);
+            let (mut euler, mut dsdie) = (0.0, 0.0);
+            for (m, grid) in maps.iter().zip(&levels) {
+                assert_eq!((m.grid.dims, m.grid.origin), (grid.dims, grid.origin));
+                let c = maps_with(grid, &atoms, params, Some(&surf));
+                let eps = [c.eps_x, c.eps_y, c.eps_z];
+                let face = face_derivatives(grid, &atoms, params, Some(&surf), &eps);
+                for (a, (grad, values)) in m.eps.iter().zip(&eps).enumerate() {
+                    for (i, (d, e)) in grad.iter().zip(values).enumerate() {
+                        euler += d * e;
+                        if sdie {
+                            dsdie += d * face.at(a, i)[1];
+                        }
+                    }
+                }
+                euler += m.kappa_sq.iter().zip(&c.kappa_sq).map(|(d, k)| d * k).sum::<f64>();
+            }
+            let solvated = g.solvation.solvated_kt * kt_in_kcal_per_mol(params.temperature);
+            assert!(
+                (euler + solvated).abs() < 1e-12 * solvated.abs(),
+                "{n}: {euler} vs {}",
+                -solvated
+            );
+            if sdie {
+                let s = g.dielectrics.unwrap()[1];
+                assert!((dsdie - s).abs() < 1e-12 * s.abs(), "{n}: {dsdie} vs {s}");
+            }
+        }
+    }
+
+    /// The largest face derivative of every axis and the largest κ̄² derivative
+    /// (where ions are) against central differences of the solvated energy on
+    /// one grid, with the `mdh` boundary (fixed by sdie, not by the maps).
+    #[test]
+    fn the_map_derivatives_equal_central_differences() {
+        let atoms = atoms();
+        let params = params();
+        assert_eq!(params.bcfl, BoundaryCondition::Mdh);
+        let spec = single();
+        let g = polar_gradient(&CpuBackend::new(), &atoms, &params, &spec, maps_only()).unwrap();
+        let m = &g.maps.as_ref().unwrap()[0];
+        let grid = spec.levels().unwrap().remove(0);
+        let surf = MolecularSurface::for_params(&atoms, &params);
+        let base = maps_with(&grid, &atoms, &params, Some(&surf));
+        let q = spread_charges_with(&grid, &atoms, params.chgm).unwrap();
+        let (nodes, w) = spread_charges_sparse_with(&grid, &atoms, params.chgm.energy_method()).unwrap();
+        let kt = kt_in_kcal_per_mol(params.temperature);
+        let boundary = embed(
+            &grid,
+            &outer_boundary_of(std::slice::from_ref(&grid), &atoms, &params, Medium::Solvated),
+        );
+        let energy = |maps: CoefficientMaps| {
+            let opts = solver_options(&params);
+            let (u, _) =
+                solve_with_maps(&CpuBackend::new(), &grid, maps, &q, &boundary, params.temperature, opts).unwrap();
+            0.5 * kt * nodes.iter().zip(&w).map(|(&c, a)| a * u[c]).sum::<f64>()
+        };
+        let largest = |v: &[f64]| (0..v.len()).max_by(|&a, &b| v[a].abs().total_cmp(&v[b].abs())).unwrap();
+        let central = |change: &dyn Fn(&mut CoefficientMaps, f64)| {
+            let (mut up, mut down) = (base.clone(), base.clone());
+            change(&mut up, 1.0);
+            change(&mut down, -1.0);
+            (energy(up) - energy(down)) / 2.0
+        };
+        for a in 0..3 {
+            let c = largest(&m.eps[a]);
+            let h = 1e-4 * [&base.eps_x, &base.eps_y, &base.eps_z][a][c];
+            let fd = central(&|maps, sign| {
+                [&mut maps.eps_x, &mut maps.eps_y, &mut maps.eps_z][a][c] += sign * h;
+            }) / h;
+            assert!(
+                (fd - m.eps[a][c]).abs() < 1e-7 * m.eps[a][c].abs(),
+                "axis {a}: {fd} vs {}",
+                m.eps[a][c]
+            );
+        }
+        // κ̄² must stay ≥ 0: the largest derivative where ions are.
+        let ions: Vec<f64> = m
+            .kappa_sq
+            .iter()
+            .zip(&base.kappa_sq)
+            .map(|(d, k)| if *k > 0.0 { *d } else { 0.0 })
+            .collect();
+        let c = largest(&ions);
+        // Its energy change is small: a larger step keeps it above the solver's noise.
+        let h = 0.1 * kappa_bar_squared(&params.ions, params.temperature);
+        let fd = central(&|maps, sign| maps.kappa_sq[c] += sign * h) / h;
+        assert!(
+            (fd - m.kappa_sq[c]).abs() < 1e-6 * m.kappa_sq[c].abs(),
+            "κ̄²: {fd} vs {}",
+            m.kappa_sq[c]
+        );
     }
 }

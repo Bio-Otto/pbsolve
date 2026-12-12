@@ -33,8 +33,9 @@ solution methods and integrations can be added.
   smooth spline surfaces (`surface="spl2"`/`"spl4"`), split into charge–field,
   dielectric-boundary and ionic-boundary parts as APBS `calcforce`.
 * **Exact gradients** — `Solver.polar_gradient` gives dΔG_polar/dq of every
-  atom and, on request, the derivatives with respect to `pdie` and `sdie`
-  and, on the spline surfaces, to every atom's position and radius, exact
+  atom and, on request, the derivatives with respect to `pdie` and `sdie`,
+  to every value of the dielectric and ion maps and, on the spline surfaces,
+  to every atom's position and radius, exact
   for the discrete energy through all focusing levels and the boundary
   condition (adjoint method), for fitting parameters and training models
   against PB; `pbsolve.torch` and `pbsolve.jax` make ΔG_polar a

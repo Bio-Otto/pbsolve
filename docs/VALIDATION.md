@@ -43,7 +43,7 @@ should update the status table below.
 5. **MM-PBSA benchmark.** Correlation of ΔG_bind with experiment on a public
    protein–ligand set, compared with the same protocol using APBS.
 
-## Status (0.2.2)
+## Status (0.2.3)
 
 | Check | Result |
 |---|---|
@@ -93,7 +93,7 @@ should update the status table below.
 | Batched solves (0.0.2) | MM-PBSA frames/s on 1YCR: 1.4× (CPU, 2 workers) and 2.2× (CUDA, 3 workers), results bit-identical to sequential calls (see *Batched solves*) |
 | CUDA backend | **first GPU run** (RTX 2080 SUPER, cc 7.5, driver 595.99 = CUDA 13.2, `--features cuda-13`, conda NVRTC 13.2): `pbsolve test` and `tests/test_platforms.py` pass, CPU vs CUDA 9.8e-15; APBS comparison on CUDA identical to CPU. Multigrid on the GPU: CPU vs CUDA ≤ 2.8e-14 (identical iteration counts, `tests/test_platforms.py`). NVRTC selection and CUBIN output (0.0.2): the GPU now works with NVRTC 12.9, 13.2, 13.3 and 13.4 on the 13.2 driver, with energies bit-identical across all of them and to the earlier runs; CUDA 12 build run on the GPU (see *GPU runtime* below) |
 | MM-PBSA benchmark (0.1.7, ROADMAP 4.19): `scripts/binding_benchmark.py` | Open Force Field protein–ligand benchmark, 14 targets, 359 ligands, single minimised structures: mean Pearson R 0.60 at interior dielectric 2 (ρ 0.63, τ 0.48; 0.28 on the poses as given); per-residue dielectrics 0.59, fractional interface 0.59, Gaussian dielectric 0.48, dispersion term 0.37; APBS 3.4.1 = pbsolve on mcl1 to 0.0002 kcal/mol (same R); 1.7–11.5 s per calculation on a shared CPU; see *Binding benchmark against experiment* |
-| Exact gradients (0.1.8–0.2.0, ROADMAP 4.20): `Solver.polar_gradient`, `pbsolve.torch`, `pbsolve.jax` | energy = `polar_solvation` bit for bit; 1YCR (two focusing levels): dΔG/dq against central differences ≤ 4.1e-9 of the largest derivative (`mol`/`mdh`, fractional/`mdh-fast`, `spl2`/`sdh`), dΔG/dpdie and dΔG/dsdie ≤ 2.4e-8 relative, positions and radii (`spl2`) ≤ 2e-7 of the largest, their sum = a rigid shift's derivative to 2e-6; Σ q ∂ΔG/∂q = 2ΔG to 4e-13; one level with `zero`: the reaction potential and minus `polar_forces` (1e-9); `polar_forces` unchanged bit for bit and within 5.3e-4 kcal/mol/Å of the exact derivative; 24/24 mutations; 2.1–2.2× the energy's time; PyTorch and JAX gradients = `polar_gradient`'s bit for bit (`jit`, `vmap`); see *Exact gradients* |
+| Exact gradients (0.1.8–0.2.3, ROADMAP 4.20): `Solver.polar_gradient`, `pbsolve.torch`, `pbsolve.jax` | energy = `polar_solvation` bit for bit; 1YCR (two focusing levels): dΔG/dq against central differences ≤ 4.1e-9 of the largest derivative (`mol`/`mdh`, fractional/`mdh-fast`, `spl2`/`sdh`), dΔG/dpdie and dΔG/dsdie ≤ 2.4e-8 relative, positions and radii (`spl2`) ≤ 2e-7 of the largest, their sum = a rigid shift's derivative to 2e-6; Σ q ∂ΔG/∂q = 2ΔG to 4e-13; one level with `zero`: the reaction potential and minus `polar_forces` (1e-9); `polar_forces` unchanged bit for bit and within 5.3e-4 kcal/mol/Å of the exact derivative; 24/24 mutations; 2.1–2.2× the energy's time; PyTorch and JAX gradients = `polar_gradient`'s bit for bit (`jit`, `vmap`); coefficient maps (0.2.3, `wrt=("maps",)`): faces and κ̄² nodes against central differences ≤ 1.2e-9 and 1.6e-7 relative, Euler's relation Σ p ∂G/∂p = −G_solvated to 3e-15 (1YCR) and the sdie derivative recovered to 1e-15, CPU = CUDA to 8e-16, 7/7 mutations; see *Exact gradients* |
 | pKa values (0.2.1, ROADMAP 4.21): `pbsolve.pka` | site terms = energy differences (1e-8), uniform dielectric: Coulomb's law (1e-12), two charges in water: Coulomb/Debye–Hückel within 10 % independent of pdie, Henderson–Hasselbalch and partition functions exact, Monte Carlo vs exact ≤ 0.015; neutral termini byte-identical to pdb2pqr 3.8.0; ten proteins of PKAD-2 (186 values): RMSE 1.39 (pdie 20), 1.62 (8), 2.59 (4) against null model 1.16 and PROPKA 0.82, His 0.75 (null 0.88, PROPKA 0.97); 9/9 mutations; see *pKa values* |
 | Boundary elements (0.2.2, ROADMAP 4.22 stage A): `Solver.bem_solvation` | Born ion (ε 1 and 2, with and without salt) and Kirkwood sphere (three charges, 0 and 0.15 M): first order, error halving per refinement (Kirkwood 3.7, 1.6, 0.7 % with 1280, 5120, 20480 triangles); salt alone (pdie = sdie) vs Debye–Hückel 0.17 %; double layer of a constant −½ (2.5e-4); single-layer row vs 64-fold quadrature (5e-4); symmetry and translation (1e-8); 11/11 mutations; see *Boundary elements* |
 
@@ -4627,9 +4627,47 @@ environment; skipped without them). The chain rule scales them (3·ΔG gives
 `jax.vmap` give the same energies (half the charges: a quarter of ΔG, 1e-9),
 a derivative the options cannot give raises in PyTorch and is NaN in JAX.
 
+**Coefficient maps (0.2.3).** `wrt=("maps",)` returns dΔG/dε of every face
+and dΔG/dκ̄² of every node of the solvated state's maps, on every focusing
+level, laid out as `Solver.maps`. Each is one summand of the sums above:
+
+```text
+dG/dε_f   = −c_a (λ_i − λ_j)(u_i − u_j)      (face between nodes i and j, stored at i)
+dG/dκ̄²_n = −V λ_n u_n                        (V: the cell volume)
+```
+
+The boundary condition depends on sdie, not on the map values, so this holds
+for every `bcfl`, surface and per-atom dielectric. The reference state's maps
+(pdie, no ions) do not enter.
+
+* **Central differences** (unit test, 5 atoms, one level, `mdh` boundary):
+  the largest face derivative of each axis to 1.2e-9 relative (h = 1e-4 ε),
+  the largest κ̄² derivative where ions are to 1.6e-7 (h = 0.1 κ̄²; smaller
+  steps fall into the solver's noise, the node is far from the charges).
+* **Euler's relation.** With `bcfl zero` the solvated energy scales as 1/s
+  when every ε and κ̄² is multiplied by s, so Σ ε ∂G/∂ε + Σ κ̄² ∂G/∂κ̄² =
+  −G_solvated over all levels: 1e-15–1e-14 relative for `mol`, fractional,
+  `spl2`, `gauss` and per-atom dielectrics (unit test), 2.7e-15 (`mol`) and
+  1.8e-14 (`spl2`, `chgm spl2`) on 1YCR (two levels of 121 × 121 × 105, 0.15 M,
+  tol 1e-12).
+* **The sdie derivative** is Σ (∂ε_f/∂sdie) ∂G/∂ε_f: equal to the existing
+  dΔG/dsdie to 1e-15 (unit test and 1YCR, `mol` and `spl2`).
+* **Where.** On 1YCR (`mol`, pdie 1, finest level) the largest |dΔG/dε| is
+  62.9 kcal/mol on interior faces (ε = pdie) next to charged atoms, against at
+  most 8.8e-4 on the solvent faces (ε = sdie): the energy responds to ε roughly
+  as 1/ε².
+* **CPU and CUDA** give the same map derivatives to 8e-16 of the largest
+  (1YCR, finest level).
+* **Cost.** Computing them adds about 2 % to the gradient (1YCR: 3.66 →
+  3.72 s on the CPU, 0.90 → 0.94 s with CUDA); memory is four arrays per
+  level.
+* 7/7 mutations caught (sign, cell volume, neighbour, face coefficient, kT,
+  level order, reference instead of solvated state).
+
 **Not covered (ROADMAP 4.20).** The nonlinear equations with ions,
-membranes and lateral periods, per-atom dielectric constants, `sdh`
-dielectric and geometric derivatives.
+membranes and lateral periods, per-atom dielectric constants and `sdh` in
+the dielectric-constant and geometric derivatives (the map derivatives cover
+them).
 
 ## pKa values (`pbsolve.pka`, ROADMAP 4.21)
 

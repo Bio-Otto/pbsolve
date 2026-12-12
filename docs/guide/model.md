@@ -752,7 +752,8 @@ The [validation record](../VALIDATION) has the derivation and the checks
 {py:meth}`~pbsolve.Solver.polar_gradient` computes ΔG_polar (the number
 `polar_solvation` gives, bit for bit) with its derivative with respect to
 every atom's charge (kcal/mol/e) and, as `wrt` asks, to `pdie` and `sdie`
-(kcal/mol) and to every atom's position and radius (kcal/mol/Å):
+(kcal/mol), to every atom's position and radius (kcal/mol/Å) and to every
+value of the coefficient maps:
 
 ```python
 g = solver.polar_gradient(coords, charges, radii, wrt=("dielectric_constants",))
@@ -761,6 +762,11 @@ print(f"largest |dΔG/dq| {abs(g.charges).max():.2f} kcal/mol/e")
 
 gs = smooth.polar_gradient(coords, charges, radii, wrt=("positions", "radii"))
 print(f"largest |dΔG/dr| {abs(gs.positions).max():.2f}, |dΔG/dR| {abs(gs.radii).max():.2f} kcal/mol/Å")
+
+gm = solver.polar_gradient(coords, charges, radii, wrt=("maps",))
+fine = gm.maps[-1]  # the finest level, laid out as solver.maps(coords, charges, radii)
+print(f"{len(gm.maps)} levels; finest: largest |dΔG/dε| {abs(fine['eps_x']).max():.2f} kcal/mol, "
+      f"|dΔG/dκ̄²| {abs(fine['kappa_sq']).max():.2f} kcal/mol·Å²")
 ```
 
 * **Exact.** The derivatives are those of the discrete energy, through every
@@ -787,6 +793,16 @@ print(f"largest |dΔG/dr| {abs(gs.positions).max():.2f}, |dΔG/dR| {abs(gs.radii
   radius 0 do not shape the surface. The sum of all position derivatives
   is not zero: it is how the energy changes when the molecule moves on a
   fixed grid (the grid's noise, see Forces).
+* **Coefficient maps.** `wrt=("maps",)` gives dΔG/dε of every face and
+  dΔG/dκ̄² of every node of the solvated state's maps, one dict per focusing
+  level (coarsest first) with `eps_x`, `eps_y`, `eps_z`, `kappa_sq` and the
+  level's grid, exactly as {py:meth}`~pbsolve.Solver.maps` lays the maps
+  out. It is the most general dielectric derivative: any parameter that
+  shapes the maps (a surface, a smoothing width, a dielectric model) gets
+  its derivative by the chain rule, Σ (∂ε_f/∂p) dΔG/dε_f + Σ (∂κ̄²_n/∂p)
+  dΔG/dκ̄²_n. Works with every surface, boundary condition and per-atom
+  `dielectrics`; the reference state's maps (pdie, no ions) do not enter.
+  Adds about 2 % to the time and four arrays per level to the memory.
 * **Not available.** The nonlinear equations with ions, `coulomb="analytic"`,
   membranes and lateral periods, and positions or radii on the surfaces that
   are not smooth in the atoms (`mol`, `vdw`, `gauss`).

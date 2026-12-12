@@ -186,6 +186,10 @@ class PolarGradient:
     """dΔG_polar/dr of every atom in kcal/mol/Å, shape (N, 3), minus the force (None unless ``wrt`` has "positions")."""
     radii: Optional[npt.NDArray[np.float64]]
     """dΔG_polar/d radius of every atom in kcal/mol/Å, shape (N,) (None unless ``wrt`` has "radii")."""
+    maps: Optional[list[dict[str, object]]]
+    """dΔG_polar with respect to the solvated state's coefficient maps, one dict per focusing level,
+    coarsest first, laid out as :meth:`Solver.maps`: ``eps_x``, ``eps_y``, ``eps_z`` in kcal/mol,
+    ``kappa_sq`` in kcal/mol·Å², and the level's grid (None unless ``wrt`` has "maps")."""
     result: PolarResult
     """The energy calculation (iterations, timings, grid)."""
 
@@ -580,6 +584,10 @@ class Solver:
             * "radii": every atom's radius, with the same needs. Atoms of radius
               0 do not shape the surface; only the boundary condition sees their
               radius.
+            * "maps": every value of the solvated state's coefficient maps (ε on
+              every face, κ̄² on every node) on every focusing level, for any
+              ``surface``, ``bcfl`` and ``dielectrics``: the sensitivity of the
+              energy to the dielectric model. Memory: four arrays per level.
 
         Returns
         -------
