@@ -2,6 +2,22 @@
 
 ## Unreleased
 
+## 0.2.3 — 2026-12-12
+
+Derivatives of the polar solvation energy with respect to the coefficient
+maps.
+
+### Added
+
+- `Solver.polar_gradient(..., wrt=("maps",))` (ROADMAP 4.20): dΔG_polar/dε
+  of every face and dΔG_polar/dκ̄² of every node of the solvated state's
+  maps, on every focusing level, in `PolarGradient.maps` (one dict per
+  level, laid out as `Solver.maps`). Any parameter that shapes the maps gets
+  its derivative by the chain rule; works with every surface, boundary
+  condition and per-atom dielectric. Checked against central differences
+  (1e-9 for faces, 2e-7 for κ̄²) and Euler's relation (3e-15 on 1YCR); about
+  2 % more time than the gradient alone.
+
 ## 0.2.2 — 2026-12-06
 
 A boundary-element solver: polar solvation on a triangulated surface,
