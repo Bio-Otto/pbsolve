@@ -6,7 +6,7 @@ but with unknowns only on the dielectric boundary: a closed triangulated
 surface around the charges. There is no grid, no focusing and no boundary
 condition to choose; the far field is exact. It is the first stage of a
 boundary-element solver (ROADMAP 4.22): you bring the surface. For molecules,
-the grid solver remains the tool until pbsolve triangulates molecular
+the grid solver remains the tool until PBsolve triangulates molecular
 surfaces itself.
 
 ## A charged sphere

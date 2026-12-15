@@ -2,6 +2,18 @@
 
 ## Unreleased
 
+## 0.2.4 — 2026-12-15
+
+The program's name is written PBsolve, as on its logo.
+
+### Changed
+
+- README, user guide, tutorial text, validation record, roadmap and notices
+  say "PBsolve" in running text, as does the title of the documentation
+  site. The package, module, command, crates and repository keep their
+  lower-case name: `pip install pbsolve`, `import pbsolve`, `pbsolve test`.
+  No code has changed.
+
 ## 0.2.3 — 2026-12-12
 
 Derivatives of the polar solvation energy with respect to the coefficient

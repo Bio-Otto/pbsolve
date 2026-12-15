@@ -13,8 +13,8 @@ defaults.
 | [`pbsolve convert`](#pbsolve-convert) | write a PQR file from any supported input |
 | [`pbsolve mmpbsa`](#pbsolve-mmpbsa) | MM-PBSA solvation terms along a trajectory |
 | [`pbsolve prep`](#pbsolve-prep) | prepare a PDB file (hydrogens, protonation, charges, radii) |
-| [`pbsolve apbs compare`](#pbsolve-apbs-compare) | run pbsolve and APBS on the same structure and compare |
-| [`pbsolve apbs run`](#pbsolve-apbs-run) | evaluate an existing APBS input file with pbsolve (and APBS) |
+| [`pbsolve apbs compare`](#pbsolve-apbs-compare) | run PBsolve and APBS on the same structure and compare |
+| [`pbsolve apbs run`](#pbsolve-apbs-run) | evaluate an existing APBS input file with PBsolve (and APBS) |
 
 ## Input options
 
@@ -114,7 +114,7 @@ pbsolve solvation tests/data/1ycr_amber_opt_pdb2pqr.pqr --ionic-strength 0.15 --
 pbsolve convert INPUT OUTPUT.pqr [options]
 ```
 
-Writes a PQR file with charges and radii from any input pbsolve reads. Takes
+Writes a PQR file with charges and radii from any input PBsolve reads. Takes
 the [input options](#input-options), and:
 
 | Option | Meaning |
@@ -182,9 +182,9 @@ network and assigns charges and radii, like pdb2pqr
 pbsolve apbs compare INPUT [options]
 ```
 
-Runs pbsolve and APBS with identical settings and compares grids, maps and
+Runs PBsolve and APBS with identical settings and compares grids, maps and
 energies ([Comparing with APBS](apbs.md)). The input is a PQR file, or any file
-pbsolve reads (converted to PQR first).
+PBsolve reads (converted to PQR first).
 
 | Option | Meaning |
 |---|---|
@@ -195,12 +195,12 @@ pbsolve reads (converted to PQR first).
 | `--swin` | with `spl2`/`spl4`: half-width of the switching window (Å, default 0.3), written as APBS `swin` |
 | `--forces` | also compare the per-atom forces (APBS `calcforce comps`; needs `--surface spl2` or `spl4`) |
 | `--atom-energies` | also compare every atom's ΔG_polar (APBS `calcenergy comps`); not with `--chgm spl2` |
-| `--bcfl` | `mdh` (default), `mdh-fast` (pbsolve's interpolated `mdh`; APBS runs `mdh`), `sdh` or `zero` |
+| `--bcfl` | `mdh` (default), `mdh-fast` (PBsolve's interpolated `mdh`; APBS runs `mdh`), `sdh` or `zero` |
 | `--chgm` | charge assignment, `spl0` (default), `spl2` or `spl4`, written as APBS `chgm` |
 | `--equation` | `lpbe` (default) or `npbe`, written as the APBS keyword |
 | `--cfac`, `--fadd` | automatic grid sizing ([grids](grids.md)) |
-| `--tol` | pbsolve's CG tolerance, also written as APBS `etol` |
-| `--preconditioner` | pbsolve's preconditioner |
+| `--tol` | PBsolve's CG tolerance, also written as APBS `etol` |
+| `--preconditioner` | PBsolve's preconditioner |
 | `--ligand-chain` | also compare receptor, ligand and ΔΔG of binding; the ligand is this PQR chain |
 | `--ligand-atoms` | the ligand as 1-based atom ranges instead, such as `1450-1670` |
 | `--workdir` | where to run APBS and keep its files (default `apbs_compare`) |
@@ -218,14 +218,14 @@ pbsolve apbs run INPUT.in [options]
 ```
 
 Evaluates an existing APBS input file (`mg-auto` and `mg-manual`
-calculations and `print` statements) with pbsolve and, unless `--no-apbs`, with APBS, side by side.
+calculations and `print` statements) with PBsolve and, unless `--no-apbs`, with APBS, side by side.
 
 | Option | Meaning |
 |---|---|
-| `--platform` | pbsolve's platform |
-| `--no-apbs` | only run pbsolve |
+| `--platform` | PBsolve's platform |
+| `--no-apbs` | only run PBsolve |
 | `--apbs` | APBS executable |
 | `--workdir` | where to run APBS (default: the input's directory) |
-| `--preconditioner` | pbsolve's preconditioner |
+| `--preconditioner` | PBsolve's preconditioner |
 | `--json` | also write the report to this JSON file |
 | `--energy-rtol` | relative energy tolerance of the verdict (default 1e-3) |

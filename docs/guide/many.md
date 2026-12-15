@@ -1,6 +1,6 @@
 # Trajectories and MM-PBSA
 
-Trajectory analysis and MM-PBSA need many PB calculations. pbsolve runs
+Trajectory analysis and MM-PBSA need many PB calculations. PBsolve runs
 several of them at once, each on its own share of the CPU threads or on its
 own CUDA stream, which keeps the CPU and the GPU busy. The results are
 identical, bit for bit, to running the calculations one after another.
@@ -35,7 +35,7 @@ print(energies, [r.energy for r in results])
 ```
 
 `workers` sets how many calculations run at once: by default 2 on the CPU
-and 3 on CUDA, where pbsolve starts no more than fit in the free GPU memory
+and 3 on CUDA, where PBsolve starts no more than fit in the free GPU memory
 ({py:meth}`~pbsolve.Solver.batch_workers`). It changes the speed, never the
 results. With `grid=None` every frame gets its own automatic grid.
 
@@ -60,7 +60,7 @@ print(terms.as_dict())  # flat dict, e.g. for a CSV row
 
 The receptor defaults to all atoms that are not ligand (`receptor_atoms`
 overrides it). {py:func}`pbsolve.pbsa_solvation_frame` does the same for a
-single frame. pbsolve provides the solvation terms; the binding free energy
+single frame. PBsolve provides the solvation terms; the binding free energy
 adds the gas-phase energy ΔE_MM from your force field and, optionally, the
 entropy term (see [Binding entropy](#binding-entropy)):
 ΔG_bind ≈ ΔE_MM + ΔG_solv − TΔS.
@@ -293,7 +293,7 @@ Consecutive frames are correlated, so the standard error of an average is
 larger than SD/√N. {py:func}`pbsolve.series_statistics` measures the
 statistical inefficiency g of a series, the number of frames per
 independent sample (Chodera et al. 2007, the estimator of pymbar, which
-pbsolve reproduces to rounding), and from it the correlation time
+PBsolve reproduces to rounding), and from it the correlation time
 τ = (g − 1)/2 frames, the effective number of frames N_eff = N/g, the
 standard error SD·√(g/N) with a Student-t interval, a block-averaging check
 (Flyvbjerg & Petersen 1989) and the frames a target error needs,

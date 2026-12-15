@@ -1,16 +1,16 @@
 # Third-party notices
 
-pbsolve is distributed under the MIT License (see `LICENSE`). It contains
+PBsolve is distributed under the MIT License (see `LICENSE`). It contains
 portions derived from the third-party software listed below, which remain
 under their own licenses. Both licenses are permissive; redistributions of
-pbsolve (source or binary) must keep this file.
+PBsolve (source or binary) must keep this file.
 
 ## APBS 3.4.1 (BSD-3-Clause)
 
-To reproduce APBS results exactly, parts of the following pbsolve files are
+To reproduce APBS results exactly, parts of the following PBsolve files are
 derived from the APBS 3.4.1 source code (https://github.com/Electrostatics/apbs):
 
-| pbsolve file | derived from (APBS) |
+| PBsolve file | derived from (APBS) |
 |---|---|
 | `crates/pbsolve-core/src/surface.rs` | `src/generic/vacc.c` (`VaccSurf_refSphere`, `Vacc_atomSurf`, `ivdwAccExclus`), `src/generic/vpbe.c` (cell-list radius), `src/mg/vpmg.c` (`markSphere`, `fillcoCoefMolDielNoSmooth`, `fillcoCoefMolIon`) |
 | `crates/pbsolve-core/src/boundary.rs` | `src/mg/vpmg.c` (`bcflnew`, `bcfl1sp`, `bcfl_sdh`, `multipolebc`) |
@@ -25,8 +25,8 @@ derived from the APBS 3.4.1 source code (https://github.com/Electrostatics/apbs)
 `tests/data/apbs_alkanes/` holds the structures and the parameter file of APBS'
 `examples/alkanes` (Wagoner & Baker's alkane protocol), used as test data.
 
-APBS is not bundled with pbsolve; `pbsolve.apbs` only runs an APBS executable
-that the user installed, for validation. pbsolve is an independent project and
+APBS is not bundled with PBsolve; `pbsolve.apbs` only runs an APBS executable
+that the user installed, for validation. PBsolve is an independent project and
 is not affiliated with or endorsed by the APBS developers, Battelle Memorial
 Institute, Pacific Northwest National Laboratory, Washington University in
 St. Louis or any other APBS contributor.
@@ -110,7 +110,7 @@ optimisation, protonation states, force-field lookup and PQR formatting.
 `HYDROGENS.xml` and its AMBER, PARSE and CHARMM
 charge/radius tables (`*.tsv`, generated from pdb2pqr's `*.DAT`/`*.names`).
 PROPKA (LGPL-2.1) is not bundled; `titration="propka"` imports it only if the
-user installed it. pbsolve is not affiliated with or endorsed by the pdb2pqr
+user installed it. PBsolve is not affiliated with or endorsed by the pdb2pqr
 developers or their institutions. The pdb2pqr license follows verbatim:
 
 ```text

@@ -1,7 +1,7 @@
 # Comparing with APBS
 
 With `surface="mol"`, `"spl2"` or `"spl4"` and `bcfl` `"mdh"`, `"sdh"` or
-`"zero"`, pbsolve follows APBS 3.4.1 (`mg-auto`, `lpbe` or `npbe`, `srfm mol`,
+`"zero"`, PBsolve follows APBS 3.4.1 (`mg-auto`, `lpbe` or `npbe`, `srfm mol`,
 `spl2` or `spl4`, `chgm spl0`, `spl2` or `spl4`) operation for operation: its
 focusing grids, dielectric and ion maps are identical to APBS', and its
 energies agree to a few parts per million. So do the forces on the atoms
@@ -16,15 +16,15 @@ differ, if they do. It needs APBS 3.4.1 on the `PATH`
 pbsolve apbs compare complex.pqr --spacing 0.5 --ionic-strength 0.15 --ligand-chain B
 ```
 
-pbsolve writes an APBS input with its own settings, runs both programs and
+PBsolve writes an APBS input with its own settings, runs both programs and
 compares, in layers, so that a disagreement can be located (with `--forces`
 and a spline surface also the per-atom forces, see below):
 
 1. **grids**: the dimensions, spacings and centres APBS reports for every
-   focusing level must equal pbsolve's;
+   focusing level must equal PBsolve's;
 2. **maps**: APBS' dielectric (three face grids), ion-accessibility and
-   charge maps against pbsolve's, node for node;
-3. **injection**: pbsolve solves APBS' own maps and boundary values, which
+   charge maps against PBsolve's, node for node;
+3. **injection**: PBsolve solves APBS' own maps and boundary values, which
    tests the discretisation and the linear solver alone;
 4. **energies**: solvated, reference and ΔG_polar; with `--ligand-chain` or
    `--ligand-atoms` also receptor, ligand and ΔΔG_polar of binding on the
@@ -60,19 +60,19 @@ pbsolve apbs run apbs.in
 ```
 
 evaluates the `mg-auto` and `mg-manual` calculations and `print` statements
-of an existing APBS input with pbsolve, runs APBS on the same file (unless
+of an existing APBS input with PBsolve, runs APBS on the same file (unless
 `--no-apbs`) and prints the energies side by side. Inputs with features
-pbsolve lacks (size-modified or regularized PB, external maps, `mg-para`) are refused with a
+PBsolve lacks (size-modified or regularized PB, external maps, `mg-para`) are refused with a
 message naming the keyword.
 
 ## What can differ, and why
 
 * **Grids.** APBS silently replaces a `dime` above 65 that is not `32c+1` by a
   smaller value. Build grids with `Solver(dime_policy="apbs")` (`pbsolve apbs`
-  does this itself); pbsolve refuses to compare when APBS ran different
+  does this itself); PBsolve refuses to compare when APBS ran different
   grids. See [grids](grids.md#node-counts-and-apbs).
 * **Physical constants.** APBS scales the source term with CGS constants and
-  converts to kJ/mol with CODATA-1986 values, while pbsolve uses CODATA 2018.
+  converts to kJ/mol with CODATA-1986 values, while PBsolve uses CODATA 2018.
   All energies therefore differ by a factor
   {py:func}`pbsolve.apbs.apbs_unit_factor` ≈ 1 + 1.2e-5; reports also give
   the differences in "APBS units", with the factor removed. APBS' analytic
@@ -123,7 +123,7 @@ and 1TII are identical. ΔG_polar agrees to ≤ 4e-6 in APBS units, and
 from APBS' boundary constants. The [validation record](../VALIDATION) has the
 full tables.
 
-With `npbe` (`--equation npbe`) pbsolve reproduces APBS' Newton solution and
+With `npbe` (`--equation npbe`) PBsolve reproduces APBS' Newton solution and
 its free-energy functional, including the energy terms APBS adds for the
 coarser focusing levels. On 1YCR and on strongly charged test systems (up to
 a −30 e sphere) the solvated energies agree to ≤ 2.3e-9 in APBS units, and
@@ -136,7 +136,7 @@ and the report compares their difference with
 largest share with `mdh` (the boundary constants again) and to ≤ 3e-8 with
 `bcfl zero`, on the synthetic molecule and on 1YCR. With `chgm spl2` APBS
 takes its energy with the spl2 weights but its per-atom energies with
-trilinear ones, so they do not add up there; pbsolve refuses that
+trilinear ones, so they do not add up there; PBsolve refuses that
 comparison.
 
 **Non-polar terms.** {py:func}`pbsolve.apbs.apolar_energy` runs APBS

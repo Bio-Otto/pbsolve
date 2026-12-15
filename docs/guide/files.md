@@ -1,7 +1,7 @@
 # Input files and structure preparation
 
 A PB calculation needs three numbers per atom: its position (Å), its partial
-charge (e) and its radius (Å). pbsolve reads them from PQR files, from
+charge (e) and its radius (Å). PBsolve reads them from PQR files, from
 simulation topologies, or prepares them from a PDB file.
 
 ## PQR files
@@ -100,7 +100,7 @@ package). `ligand=` appends a ligand from a mol2 file with partial charges.
 {py:meth}`~pbsolve.Solver.potential` returns the potential (kT/e) on the
 finest grid. {py:func}`pbsolve.write_dx` writes it in the OpenDX format that
 PyMOL, VMD and Chimera read, and {py:func}`pbsolve.read_dx` reads OpenDX files
-from pbsolve or APBS:
+from PBsolve or APBS:
 
 ```python
 solver = pbsolve.Solver(ionic_strength=0.15)

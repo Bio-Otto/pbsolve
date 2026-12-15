@@ -13,7 +13,7 @@ should update the status table below.
    (0.5 → 0.33 → 0.25 → 0.2 Å). With a sharp dielectric boundary the error
    oscillates by a few tenths of a percent depending on how the surface cuts the
    grid, so judge the trend, and average over small grid shifts when comparing codes.
-3. **APBS parity** (`pbsolve apbs compare`, module `pbsolve.apbs`). pbsolve and
+3. **APBS parity** (`pbsolve apbs compare`, module `pbsolve.apbs`). PBsolve and
    APBS 3.4.1 run the same PQR with identical `pdie/sdie/srad/sdens/ion/bcfl/temp`
    and the identical mg-auto grid; `surface="mol"` vs `srfm mol`. The report is
    layered so that any disagreement can be located:
@@ -33,7 +33,7 @@ should update the status table below.
    ≤ 0.05 kcal/mol in APBS units).
    **Expected residuals** come only from physical constants: APBS scales the
    source with CGS constants and converts kT → kJ/mol with CODATA-1986 values
-   (pbsolve: CODATA 2018), so all energies differ by `apbs_unit_factor()` =
+   (PBsolve: CODATA 2018), so all energies differ by `apbs_unit_factor()` =
    1 + 1.2186e-5; reports also give differences "in APBS units" with this factor
    removed. APBS' analytic boundary uses a third constant set (CODATA-1986 SI),
    which leaves ≲ 1e-6 in unscreened reference states; with `bcfl zero` all
@@ -51,7 +51,7 @@ should update the status table below.
 | Born ion, `harmonic`, same spacings | −4.16 % / −1.08 % / −1.65 % / −1.09 % (unchanged) |
 | Spline surfaces and forces (0.0.2): `surface="spl2"`/`"spl4"`, `Solver.polar_forces` | APBS 3.4.1 spline maps equal to the 7 digits of its DX files, energies ≤ 1e-9 (solvated) and 3e-10 (ΔG, `bcfl zero`) in APBS units; forces (qf, db, ib; `lpbe`, `npbe`, `smpbe`) = the exact gradient of the discrete energy on one level with `bcfl zero` (2e-9 to 4e-9), APBS `calcforce comps` to ≤ 4e-7 of the largest force (≤ 6e-10 with `zero`); a charge in a dielectric sphere: Kirkwood's force at the surface's Born radius to 0.08 %, momentum balanced to 1 %; db scatters 5–10 % over grid placements; spline surfaces are a different model (Born −11…−16 %, 1YCR −2609 vs −1231 kcal/mol with `mol`); 14/14 mutations; default path bit-identical; `coulomb="analytic"` on spline surfaces fixed (now equal to `coulomb="grid"` within 1e-4 on an exact radial case); see *Spline surfaces and forces* |
 | Gaussian dielectric (0.0.2): `surface="gauss"`, `gauss_sigma`, `gauss_contour` | maps = the formulas to 1e-9 (ε and the ions' Born accessibility); reference state with the Gaussian ε inside the ε ≤ 20 contour (Li et al. 2014): one Gaussian atom against its exact radial solution within 1.0–3.2 % at 0.5 Å and 0.45–1.4 % at 0.18 Å, salt effect to 0.07 %; with a homogeneous reference 17–63 % off (charges' grid self-energies); 1YCR ΔΔG_polar 385.9 / 383.3 / 383.5 kcal/mol at 0.49 / 0.35 / 0.25 Å (`mol` 434.9 / 429.0 / 427.6); `npbe` refused (Born penalty bounded, density diverges at charges); CPU = CUDA; 9/9 mutations; default path bit-identical; see *Gaussian dielectric* |
-| Gaussian dielectric vs pyDelPhi 0.2.0 (0.1.5, ROADMAP R4): `scripts/compare_pydelphi.py`, `tests/test_pydelphi.py` | shared grids, pdie 1, 0 and 0.15 M, synthetic molecule and 1YCR: every face of both runs equal to pyDelPhi's cubes (6 digits) once its four definitions are applied (Gaussians cut at max(3σR_max, R_max + r_ion) + √3/2·h, density floor 0.02, 2 % smoothing, contour on the density); Born-penalty ions with pbsolve's sign (potential rms 1.4e-6 kT/e); Debye constant 0.01990076478 (+0.082 % length), screened-Coulomb boundary, CODATA 2006 (1.83e-7); with them every energy to pyDelPhi's last digit (≤ 4.1e-5 kT); without them ΔG_polar 5e-6 apart, salt effect 1.0 %; see *Cross-check with pyDelPhi (R4)* |
+| Gaussian dielectric vs pyDelPhi 0.2.0 (0.1.5, ROADMAP R4): `scripts/compare_pydelphi.py`, `tests/test_pydelphi.py` | shared grids, pdie 1, 0 and 0.15 M, synthetic molecule and 1YCR: every face of both runs equal to pyDelPhi's cubes (6 digits) once its four definitions are applied (Gaussians cut at max(3σR_max, R_max + r_ion) + √3/2·h, density floor 0.02, 2 % smoothing, contour on the density); Born-penalty ions with PBsolve's sign (potential rms 1.4e-6 kT/e); Debye constant 0.01990076478 (+0.082 % length), screened-Coulomb boundary, CODATA 2006 (1.83e-7); with them every energy to pyDelPhi's last digit (≤ 4.1e-5 kT); without them ΔG_polar 5e-6 apart, salt effect 1.0 %; see *Cross-check with pyDelPhi (R4)* |
 | Non-polar terms (0.0.2): `apolar_energy` (γ·SASA + p·SAV + WCA dispersion, as APBS `apolar`) | APBS' 11 alkane examples to every printed digit (totals ≤ 2.2e-13); APBS 3.4.1 live on neopentane, a synthetic molecule with radius-0 atoms and 1YCR (1670 atoms) ≤ 1.3e-12, volumes identical, per atom ≤ 5e-13; one sphere, two spheres and one atom's dispersion against closed forms (0.2–0.5 %); Lennard-Jones from OpenMM = APBS' AMBER parameters to 1e-9; 10/10 mutations; 1YCR 0.75 s on 18 threads (APBS 12.7 s); see *Non-polar terms* |
 | Per-atom and per-residue decomposition (0.0.3): `PolarResult.atom_energies`, `PBSAFrame.atom_terms`/`residue_terms`, `pbsolve mmpbsa --per-residue` | shares sum to ΔG_polar (1e-12; `spl0`, `spl2`, `spl4`, `coulomb="analytic"`, forces path identical); linear response: E_i of all charges = E_i alone + pair terms from single and pair solves (1e-8, focusing and `mdh`), pair terms symmetric with one level and `zero` (1e-8); APBS 3.4.1 `calcenergy comps` per atom ≤ 2.8e-6 of the largest share with `mdh`, 1e-9 (synthetic) and 3.2e-8 (1YCR) with `zero`; 9/9 mutations; energies bit-identical (CPU, CUDA), the shares add ≤ 50 ms to 5DK3; see *Per-atom and per-residue decomposition* |
 | Residue pairs (0.1.6): `residue_pair_terms`, `pbsa_pair_terms`, `pbsolve mmpbsa --pairwise`; `ApolarEnergy.residue_terms` | one calculation per charged residue (its charges reversed): sums to ΔG_polar (1.2e-10) and rows to the residue shares; equals single and pair calculations to 4e-8 kcal/mol; symmetric to 2.6e-8 on one level with zero boundary values (focused `mdh`: 1e-5 of the largest entry); 1YCR binding: 98 residues, sum = ΔΔG_polar to 8.5e-6, 267 s CPU; 8/8 mutations; see *Residue pairs and non-polar residue terms* |
@@ -71,8 +71,8 @@ should update the status table below.
 | Fractional dielectric interface (0.0.2): `interface="fractional"` | faces split exactly against an independent computation (≤ 1e-12); default `sharp` bit-identical (CPU, CUDA); device maps = host maps; 10/11 mutations caught; analytic references with `vdw`: observed orders 1.6–2.5 (sharp 1.0–1.2), errors at 0.5 Å −0.14 … −0.71 % (sharp −2.3 … −4.7 %); with `mol` a +0.13–0.18 % plateau from APBS' sampled probe positions (gone with `sdens=100`); 1YCR placement sd 5–10× smaller, same extrapolated limit as sharp, ΔΔG_bind bias at 0.5 Å +2.7 instead of +13 kcal/mol; calculation 1.5× slower on CUDA, same on CPU; see *Fractional dielectric interface* |
 | Error estimates (0.0.2): `estimate_error`, `pbsolve solvation --placements --extrapolate` | first placement = ordinary calculation bit for bit; on the analytic references, extrapolation from 0.35 and 0.25 Å leaves ≤ 0.3 % (means 1.1–1.8 % off), estimated errors within 30 % of the true ones; from 0.5/0.35 Å off by up to 2×; 1YCR: ΔG_polar −1234.7 / −1205.6 / −1190.5 kcal/mol at 0.48 / 0.34 / 0.25 Å, extrapolated −1152, ΔΔG_bind bias ~+6 kcal/mol at 0.25 Å; see *Error estimates* |
 | B-spline charges (0.0.2): `chgm` `spl2`, `spl4` as APBS | weights: charge and centre to 1e-12, variance h²/4 and 5h²/12, exact on-node values; energies at the charged nodes = full-potential energies bit for bit (CPU, CUDA); `spl0` bit-identical to the previous commit; APBS 3.4.1: synthetic molecule and 1YCR complex with maps identical and ΔG ≤ 1.3e-6, ΔΔG +0.0012 kcal/mol in APBS units, as `spl0`; 6/6 mutations caught; accuracy: analytic errors and orders unchanged within 0.3 points, 1YCR placement sd 4.09 → 4.07 / 3.88 kcal/mol; cost on 5DK3 +1 % / +4 % (CUDA); see *Charge assignment: B-splines* |
-| Two spheres (0.0.2): 5 and 4 Å spheres 15.8 Å apart, 0 and 0.15 M, complex and association ΔΔG on the complex's grid | reference: exact limits (no dielectric jump 7e-15, conductors 3e-12, far apart with salt 3e-13, charge–dipole asymptote) and converged to 1e-11; pbsolve: complex first order (1.11–1.17 `mol`, 1.02–1.06 `vdw`), association ΔΔG of 1.8 kcal/mol within 0.002 kcal/mol on average at every spacing with `vdw`; with `mol` 0.011–0.019 kcal/mol from APBS' sampled molecular surface; see *Analytic references: two spheres* |
-| Kirkwood sphere (0.0.2): charges off the centre of a 5 Å sphere, 0 and 0.15 M, pdie 1 and 4; Born ion | reference = closed forms to ≤ 1e-13 (Born, Born–Debye–Hückel with Stern layer, grounded-sphere images for several charges) and the interface conditions to 1e-12; pbsolve, averaged over 20 grid placements: −2.3 to −2.9 % at 0.5 Å, −0.8 to −1.0 % at 0.2 Å, observed order 1.09–1.18 (first order, as expected for the sharp boundary); charges 1 Å below the surface scatter from −11 to 0 % per placement at 0.5 Å; see *Analytic references: Kirkwood sphere* |
+| Two spheres (0.0.2): 5 and 4 Å spheres 15.8 Å apart, 0 and 0.15 M, complex and association ΔΔG on the complex's grid | reference: exact limits (no dielectric jump 7e-15, conductors 3e-12, far apart with salt 3e-13, charge–dipole asymptote) and converged to 1e-11; PBsolve: complex first order (1.11–1.17 `mol`, 1.02–1.06 `vdw`), association ΔΔG of 1.8 kcal/mol within 0.002 kcal/mol on average at every spacing with `vdw`; with `mol` 0.011–0.019 kcal/mol from APBS' sampled molecular surface; see *Analytic references: two spheres* |
+| Kirkwood sphere (0.0.2): charges off the centre of a 5 Å sphere, 0 and 0.15 M, pdie 1 and 4; Born ion | reference = closed forms to ≤ 1e-13 (Born, Born–Debye–Hückel with Stern layer, grounded-sphere images for several charges) and the interface conditions to 1e-12; PBsolve, averaged over 20 grid placements: −2.3 to −2.9 % at 0.5 Å, −0.8 to −1.0 % at 0.2 Å, observed order 1.09–1.18 (first order, as expected for the sharp boundary); charges 1 Å below the surface scatter from −11 to 0 % per placement at 0.5 Å; see *Analytic references: Kirkwood sphere* |
 | Operator symmetry, charge conservation, SES crevice, SASA, APBS reference-sphere count, marking = brute force | pass (unit tests) |
 | Multigrid preconditioner (0.0.2): Pᵀ = R, linear interpolation, Galerkin = RAP, exact symmetry/SPD, coarsest solve, SPD V-cycle, contraction 0.23 per V-cycle, thread-count independence, multigrid = Jacobi energies | pass (`multigrid.rs`, `pb.rs`, `tests/test_multigrid.py`); CG iterations 10–19 independent of spacing vs 155–688 for Jacobi; Born table unchanged; see [Linear solver](#linear-solver-multigrid-versus-jacobi) |
 | APBS 3.4.1 parity, synthetic 30-atom molecule (crevices, zero-radius atoms), `mdh`/`sdh`/`zero`, `mol`/`vdw`, 0–0.15 M, 2- and 3-level focusing, Born ion | all maps identical; energies within 1e-7 (solvated) / 5e-6 (reference, `mdh`/`sdh`) in APBS units — `tests/test_apbs_parity.py` |
@@ -92,16 +92,16 @@ should update the status table below.
 | Fused CG steps (0.0.2) | The CG update (x, r, ‖r‖², rᵀz, the f32 copy of r), the widening of the V-cycle's result with rᵀz and, on the CPU, A p with pᵀAp run as one pass each (`Backend::cg_update`, `promote_dot`, `apply_dot`), with the summation order of `dot`: the new CG loop equals the old one (kept in the tests) and a solve through `backend::Stepwise` bit for bit (3 preconditioners, 5 grids, CPU and CUDA), and so does every step (CPU and CUDA, both precisions); every result bit-identical to the previous commit (13 cases + maps, potentials, MM-PBSA species; CPU and CUDA; cuda-12 and cuda-13 builds); 12/12 mutations caught; Born table and APBS 1YCR on CUDA unchanged; CPU 1.03–1.07× per calculation (1.13× with `jacobi`), CUDA f64 CG kernels 1.11× (2–4 % of the solve stage) on a shared GPU, solve stage 1.00–1.06× on an idle one; see *Fused CG steps* |
 | Batched solves (0.0.2) | MM-PBSA frames/s on 1YCR: 1.4× (CPU, 2 workers) and 2.2× (CUDA, 3 workers), results bit-identical to sequential calls (see *Batched solves*) |
 | CUDA backend | **first GPU run** (RTX 2080 SUPER, cc 7.5, driver 595.99 = CUDA 13.2, `--features cuda-13`, conda NVRTC 13.2): `pbsolve test` and `tests/test_platforms.py` pass, CPU vs CUDA 9.8e-15; APBS comparison on CUDA identical to CPU. Multigrid on the GPU: CPU vs CUDA ≤ 2.8e-14 (identical iteration counts, `tests/test_platforms.py`). NVRTC selection and CUBIN output (0.0.2): the GPU now works with NVRTC 12.9, 13.2, 13.3 and 13.4 on the 13.2 driver, with energies bit-identical across all of them and to the earlier runs; CUDA 12 build run on the GPU (see *GPU runtime* below) |
-| MM-PBSA benchmark (0.1.7, ROADMAP 4.19): `scripts/binding_benchmark.py` | Open Force Field protein–ligand benchmark, 14 targets, 359 ligands, single minimised structures: mean Pearson R 0.60 at interior dielectric 2 (ρ 0.63, τ 0.48; 0.28 on the poses as given); per-residue dielectrics 0.59, fractional interface 0.59, Gaussian dielectric 0.48, dispersion term 0.37; APBS 3.4.1 = pbsolve on mcl1 to 0.0002 kcal/mol (same R); 1.7–11.5 s per calculation on a shared CPU; see *Binding benchmark against experiment* |
+| MM-PBSA benchmark (0.1.7, ROADMAP 4.19): `scripts/binding_benchmark.py` | Open Force Field protein–ligand benchmark, 14 targets, 359 ligands, single minimised structures: mean Pearson R 0.60 at interior dielectric 2 (ρ 0.63, τ 0.48; 0.28 on the poses as given); per-residue dielectrics 0.59, fractional interface 0.59, Gaussian dielectric 0.48, dispersion term 0.37; APBS 3.4.1 = PBsolve on mcl1 to 0.0002 kcal/mol (same R); 1.7–11.5 s per calculation on a shared CPU; see *Binding benchmark against experiment* |
 | Exact gradients (0.1.8–0.2.3, ROADMAP 4.20): `Solver.polar_gradient`, `pbsolve.torch`, `pbsolve.jax` | energy = `polar_solvation` bit for bit; 1YCR (two focusing levels): dΔG/dq against central differences ≤ 4.1e-9 of the largest derivative (`mol`/`mdh`, fractional/`mdh-fast`, `spl2`/`sdh`), dΔG/dpdie and dΔG/dsdie ≤ 2.4e-8 relative, positions and radii (`spl2`) ≤ 2e-7 of the largest, their sum = a rigid shift's derivative to 2e-6; Σ q ∂ΔG/∂q = 2ΔG to 4e-13; one level with `zero`: the reaction potential and minus `polar_forces` (1e-9); `polar_forces` unchanged bit for bit and within 5.3e-4 kcal/mol/Å of the exact derivative; 24/24 mutations; 2.1–2.2× the energy's time; PyTorch and JAX gradients = `polar_gradient`'s bit for bit (`jit`, `vmap`); coefficient maps (0.2.3, `wrt=("maps",)`): faces and κ̄² nodes against central differences ≤ 1.2e-9 and 1.6e-7 relative, Euler's relation Σ p ∂G/∂p = −G_solvated to 3e-15 (1YCR) and the sdie derivative recovered to 1e-15, CPU = CUDA to 8e-16, 7/7 mutations; see *Exact gradients* |
 | pKa values (0.2.1, ROADMAP 4.21): `pbsolve.pka` | site terms = energy differences (1e-8), uniform dielectric: Coulomb's law (1e-12), two charges in water: Coulomb/Debye–Hückel within 10 % independent of pdie, Henderson–Hasselbalch and partition functions exact, Monte Carlo vs exact ≤ 0.015; neutral termini byte-identical to pdb2pqr 3.8.0; ten proteins of PKAD-2 (186 values): RMSE 1.39 (pdie 20), 1.62 (8), 2.59 (4) against null model 1.16 and PROPKA 0.82, His 0.75 (null 0.88, PROPKA 0.97); 9/9 mutations; see *pKa values* |
 | Boundary elements (0.2.2, ROADMAP 4.22 stage A): `Solver.bem_solvation` | Born ion (ε 1 and 2, with and without salt) and Kirkwood sphere (three charges, 0 and 0.15 M): first order, error halving per refinement (Kirkwood 3.7, 1.6, 0.7 % with 1280, 5120, 20480 triangles); salt alone (pdie = sdie) vs Debye–Hückel 0.17 %; double layer of a constant −½ (2.5e-4); single-layer row vs 64-fold quadrature (5e-4); symmetry and translation (1e-8); 11/11 mutations; see *Boundary elements* |
 
 ### APBS parity: 1YCR (h ≈ 0.46/0.46/0.38 Å, dime 129³, 2 focusing levels, `cfac 1.7`, `fadd 20`)
 
-Energies in kcal/mol. "APBS units" = pbsolve × `apbs_unit_factor()`.
+Energies in kcal/mol. "APBS units" = PBsolve × `apbs_unit_factor()`.
 
-| Setting | Species | ΔG_polar APBS | ΔG_polar pbsolve | rel. diff | in APBS units |
+| Setting | Species | ΔG_polar APBS | ΔG_polar PBsolve | rel. diff | in APBS units |
 |---|---|---|---|---|---|
 | pdie 1, 0.15 M, `mdh` | complex | −1221.2814 | −1221.2671 | +1.17e-5 | −4.7e-7 |
 | | receptor | −1234.0045 | −1233.9910 | +1.10e-5 | −1.2e-6 |
@@ -134,7 +134,7 @@ pbsolve apbs compare 1ycr.pqr --spacing 0.5 --pdie 2 --bcfl sdh --ligand-chain B
 Setup:
 * Three pdb2pqr 3.8.0 models: AMBER, `--noopt`, PROPKA titration at pH 4,
   waters removed. These are the models of the mixed-precision sweep.
-* h = 0.5 Å, two focusing levels, `cfac 1.7`, `fadd 20`; pbsolve on the CPU.
+* h = 0.5 Å, two focusing levels, `cfac 1.7`, `fadd 20`; PBsolve on the CPU.
 * Each run compares complex, receptor and ligand on the complex's grid.
 
 | System | Atoms | Ligand (leaves the complex) | dime |
@@ -143,9 +143,9 @@ Setup:
 | 1TII, AB5 enterotoxin | 10 862 | A subunit, chains A + C (atoms 1–3484) | 225×193×225 |
 | 5DK3, IgG4 antibody (pembrolizumab) | 20 179 | light chain A (3 317 atoms) | 193×321×321 |
 
-Energies in kcal/mol. "APBS units" = pbsolve × `apbs_unit_factor()`.
+Energies in kcal/mol. "APBS units" = PBsolve × `apbs_unit_factor()`.
 
-| System, setting | Species | ΔG_polar APBS | ΔG_polar pbsolve | rel. diff | in APBS units |
+| System, setting | Species | ΔG_polar APBS | ΔG_polar PBsolve | rel. diff | in APBS units |
 |---|---|---|---|---|---|
 | 1HPV, pdie 1, 0.15 M, `mdh` | complex | −2893.0061 | −2892.9784 | +9.57e-6 | −2.6e-6 |
 | | receptor | −1337.1970 | −1337.1821 | +1.12e-5 | −9.8e-7 |
@@ -1845,7 +1845,7 @@ and `pbsolve test` passes with CUDA vs CPU 0.0.
 `scripts/make_io_fixtures.sh` builds a solvated p53 peptide (1YCR chain B)
 with tleap + OpenMM + cpptraj + ParmEd (4681 atoms) and with GROMACS 2026
 pdb2gmx/solvate/genion/mdrun (7790 atoms); `scripts/validate_io.py` compares
-pbsolve's readers with MDAnalysis 2.11 / ParmEd 4.3 / netCDF4. Status: **49/49
+PBsolve's readers with MDAnalysis 2.11 / ParmEd 4.3 / netCDF4. Status: **49/49
 checks pass**.
 
 | File (writer) | Checked | Max deviation |
@@ -1887,13 +1887,13 @@ Speed: 5DK3 1.24 s vs 3.37 s for pdb2pqr; 1YCR 0.09 s vs 0.28 s (pure Python bot
 
 Known pdb2pqr difference: with 5-digit serial numbers fused to `HETATM`
 (e.g. `HETATM10273`), pdb2pqr's `--drop-water` keeps those waters and
-protonates them; pbsolve reads the fixed columns and drops them.
+protonates them; PBsolve reads the fixed columns and drops them.
 
 ## Analytic references: Kirkwood sphere
 
 **Model.** Point charges inside a sphere of radius a: interior `pdie`,
 exterior `sdie`, ions beyond the Stern radius b = a + `ion_radius`
-[Kirkwood 1934]. In pbsolve the sphere is one uncharged atom of radius a and
+[Kirkwood 1934]. In PBsolve the sphere is one uncharged atom of radius a and
 the charges are atoms of radius 0 inside it; the ion map then excludes ions
 within exactly b (checked on the maps), and the reference state is `pdie`
 without ions in both.
@@ -1917,7 +1917,7 @@ Checks (`tests/test_analytic.py`):
 * Mutations caught: 6/6 (Legendre recurrence, Stern radius, start of the
   kₙ recurrence, series cut too early, κ without sdie, powers of ρ).
 
-**pbsolve against it.** `scripts/validate_analytic.py`: CPU, `mol`, `mdh`,
+**PBsolve against it.** `scripts/validate_analytic.py`: CPU, `mol`, `mdh`,
 `fadd 20` (Born: 12). Every spacing is the mean over 20 placements of the
 molecule on a fixed grid (the first unshifted; range in brackets).
 Error = (ΔG − ΔG_analytic)/|ΔG_analytic|. The three charges are +1, −1 and
@@ -1934,7 +1934,7 @@ charges 1.0 and 1.2 Å below the surface.
 
 * **Observed order ≈ 1.1–1.2.** The 7-point scheme with a sharp dielectric
   boundary is first order, as the roadmap states (4.8). Salt and pdie change
-  the constant, not the order. On average pbsolve's |ΔG| is too large in
+  the constant, not the order. On average PBsolve's |ΔG| is too large in
   every case.
 * **Placement matters most near the surface.** For charges 1 Å below it a
   single calculation at 0.5 Å can be off by 11 %, and the fitted order (1.59)
@@ -1954,7 +1954,7 @@ rows).
 ## Analytic references: two spheres
 
 **Model.** Two spheres with charges inside, as for Kirkwood, far enough
-apart that their ion-free shells do not overlap. pbsolve's maps for a 5 and
+apart that their ion-free shells do not overlap. PBsolve's maps for a 5 and
 a 4 Å sphere 15.8 Å apart (0.4 Å grid):
 * The ion map is the union of the two balls of radius a + `ion_radius`,
   node for node.
@@ -1996,7 +1996,7 @@ Checks (`tests/test_analytic.py`):
   the iₙ and kₙ recurrences, the Legendre recurrence, pdie/sdie in the
   interface conditions).
 
-**pbsolve against it** (`scripts/validate_analytic.py --placements 20`,
+**PBsolve against it** (`scripts/validate_analytic.py --placements 20`,
 `mol` and `--surface vdw`). Charges as in the Kirkwood table (5 Å sphere)
 plus −1 and +0.7 in the 4 Å sphere. The association energy ΔΔG = complex −
 sphere 1 − sphere 2 is computed on the complex's grid, as in MM-PBSA; its
@@ -2077,7 +2077,7 @@ spread onto the grid, with APBS 3.4.1's weights, node ranges and energy rule:
   `spl0` tolerances.
 * APBS 3.4.1, 1YCR complex (0.15 M, `mdh`, ligand chain B, maps compared):
 
-  | `chgm` | ΔG_polar complex APBS / pbsolve | in APBS units | ΔΔG_bind APBS / pbsolve | in APBS units |
+  | `chgm` | ΔG_polar complex APBS / PBsolve | in APBS units | ΔΔG_bind APBS / PBsolve | in APBS units |
   |---|---|---|---|---|
   | `spl0` | −1221.2814 / −1221.2671 | −4.7e-7 | 422.8979 / 422.8939 | +0.0012 kcal/mol |
   | `spl2` | −1218.9705 / −1218.9562 | −4.9e-7 | 422.6106 / 422.6066 | +0.0012 kcal/mol |
@@ -2400,7 +2400,7 @@ fractional [--surface vdw] --platform CUDA` (about 10 min for both).
   old idea [Luty et al. 1992; Zhou et al. 1996], and so is splitting the
   potential into a singular Coulomb part and a regular reaction field
   [Chern et al. 2003; Chen et al. 2007; Geng et al. 2007; Cai et al. 2009;
-  Holst et al. 2012]. The discrete form below is pbsolve's own.
+  Holst et al. 2012]. The discrete form below is PBsolve's own.
 * `coulomb="grid"` stays the default and is bit-identical to the previous
   commit. `analytic` has no APBS equivalent; `pbsolve.apbs` refuses it.
   `Solver.potential` is not affected.
@@ -2681,7 +2681,7 @@ G = Σ q u − ½ Σ_faces ε (Δu)² c_a / 4π l_B − V Σ_nodes κ̄²_c Σ_j
   ½ Σ q u, but with salt it is a sizeable part of the functional: 17 kT of
   ion energy and 6 kT of field energy for a −30 e sphere in a small fine
   box.
-* **APBS quirks.** pbsolve reproduces the coarse nodes' weights
+* **APBS quirks.** PBsolve reproduces the coarse nodes' weights
   (`Vpmg_setPart`: a node with any share of the finer box counts there)
   and APBS' face loop.
 
@@ -2712,7 +2712,7 @@ G = Σ q u − ½ Σ_faces ε (Δu)² c_a / 4π l_B − V Σ_nodes κ̄²_c Σ_j
   | | 88 Å | −2.879 | −2.880 |
   | | 132 Å | −2.875 | −2.875 |
 
-  pbsolve keeps APBS' functional, which matches APBS. For strongly
+  PBsolve keeps APBS' functional, which matches APBS. For strongly
   charged molecules the default boxes miss 20–30 % of the nonlinear
   correction; enlarge `cfac` and `fadd`. The volume form is a possible
   opt-in.
@@ -2720,7 +2720,7 @@ G = Σ q u − ½ Σ_faces ε (Δu)² c_a / 4π l_B − V Σ_nodes κ̄²_c Σ_j
 **APBS 3.4.1** (`pbsolve apbs compare --equation npbe`, 0.5 Å, `etol`
 1e-10, CUDA; the maps were identical in every case):
 
-| System | levels | ΔG_polar npbe, pbsolve / APBS (kcal/mol) | rel. (APBS units) | solvated energy rel. (APBS units) | npbe − lpbe, pbsolve / APBS |
+| System | levels | ΔG_polar npbe, PBsolve / APBS (kcal/mol) | rel. (APBS units) | solvated energy rel. (APBS units) | npbe − lpbe, PBsolve / APBS |
 |---|---|---|---|---|---|
 | 1YCR, 0.15 M | 2 | −1221.2952 / −1221.3095 | −4.8e-7 | −5.0e-11 | — |
 | −8 e sphere (a = 4 Å), 0.15 M | 1 | −2673.1706 / −2673.1952 | −3.0e-6 | −8.3e-11 | −1.1728 / −1.1729 |
@@ -2734,7 +2734,7 @@ G = Σ q u − ½ Σ_faces ε (Δu)² c_a / 4π l_B − V Σ_nodes κ̄²_c Σ_j
 * **The nonlinear correction agrees to 1e-4 kcal/mol** (npbe − lpbe, both
   programs).
 * **The potentials** differ by 6.3–6.5e-6 of their maximum, APBS' source
-  constant; injected into pbsolve's solver, APBS' own maps give the same.
+  constant; injected into PBsolve's solver, APBS' own maps give the same.
 * **Strong nonlinearity.** At the −30 e sphere the linearized potential
   at the ions is −21.9 kT/e, the nonlinear one −7.5. Newton converges in
   32 CG iterations in total.
@@ -2866,7 +2866,7 @@ vanishing derivatives, which APBS added for multipole force fields
 with coefficients up to 2e5 (atoms) and 1e7 (atom plus ion radius). It
 therefore loses up to 7 digits: 5e-10 for r = 1.7 Å, 2e-7 for the ion map
 with r = 3.7 Å (measured against the closed form 35t⁴ − 84t⁵ + 70t⁶ − 20t⁷).
-pbsolve reproduces this to keep APBS' maps.
+PBsolve reproduces this to keep APBS' maps.
 
 **APBS 3.4.1** (synthetic 30-atom molecule, 0.6 Å, `pbsolve apbs compare`):
 
@@ -2928,7 +2928,7 @@ the fix it gives −50.26.
 
 ### Forces
 
-**Method.** pbsolve's free energy is the functional of the discrete
+**Method.** PBsolve's free energy is the functional of the discrete
 potential ([`nonlinear.rs`](../crates/pbsolve-core/src/nonlinear.rs); for the
 linearized equation with the ion density ½u²):
 
@@ -2950,7 +2950,7 @@ values' dependence on the atoms are left out, as in APBS. The loops, node
 ranges and sums follow `qfForceSpline1/2/4`, `Vpmg_dbForce` and
 `Vpmg_ibForce`, with two deliberate differences:
 * Where APBS sets an atom's force to zero because the atom is too close to
-  the box edge, pbsolve fails and asks for a larger grid.
+  the box edge, PBsolve fails and asks for a larger grid.
 * APBS' choice to set a trilinear qf component to zero when the atom sits
   exactly on a grid line is kept.
 
@@ -3100,7 +3100,7 @@ precomputed per atom, cut off where g ≤ 1e-12 (5.26 σR); the maps are built
 on the host.
 
 **Semi-analytic reference.** A unit charge at the centre of one Gaussian
-atom: ε(r) and K(r) are radial, so (ε r² u′)′ = κ̄² K r² u. pbsolve's test
+atom: ε(r) and K(r) are radial, so (ε r² u′)′ = κ̄² K r² u. PBsolve's test
 solves it by shooting (DOP853, rtol 1e-12) in the variables
 w = u − l_B q/(pdie r) and ε r² u′, which removes the singularity at the
 charge. Without ions it reduces to ΔG = ½ q² l_B ∫ (1/ε − 1/pdie) dr/r²; the
@@ -3170,7 +3170,7 @@ with pdie 1), without ions. Every charge of an atom with R > 0 sits where
   ΔΔG_polar 404.1 / 403.8 / 402.0 (pdie 1); with pdie 4 ΔΔG_polar 117.5 /
   118.4 / 119.6, with a placement spread up to 3.6 kcal/mol from the
   hydrogens near the contour. With σ = 0.85 one of them lies at ε = 20.5,
-  outside, and pbsolve refuses the input: its self-energy would diverge as
+  outside, and PBsolve refuses the input: its self-energy would diverge as
   h → 0.
 
 **`npbe` refused.** The Born penalty is bounded, z² l_B/(2 r_ion)·(1/pdie −
@@ -3222,7 +3222,7 @@ runs the same check when pyDelPhi is installed.
 * ion radius 2 Å, 0 and 0.15 M;
 * pyDelPhi `gaussiancutoff` with the density cutoff (80 − 20)/79. That is
   the contour ε = 20 with vacuum beyond it in the reference run, which for
-  `pdie=1` is pbsolve's contour reference.
+  `pdie=1` is PBsolve's contour reference.
 
 Systems:
 * a synthetic 4-atom molecule on 65³ nodes;
@@ -3232,15 +3232,15 @@ Systems:
 pyDelPhi ran on the CPU with numba's CUDA simulator. Its numba 0.61 crashes
 while initialising CUDA 13, even for `-P cpu`.
 
-**Definitions.** pyDelPhi's maps differ from the formula pbsolve evaluates
+**Definitions.** pyDelPhi's maps differ from the formula PBsolve evaluates
 (to 5e-13) in four ways, first found from its outputs and then confirmed
 against its source:
 1. *Cutoff.* Every atom's Gaussian is cut at one distance,
    max(3σR_max, R_max + max(r_ion, r_probe)) + √3/2·h; here 5.734 and
    6.780 Å. At a face, the atom must also lie within reach of the node
-   below. pbsolve cuts each atom where g ≤ 1e-12.
+   below. PBsolve cuts each atom where g ≤ 1e-12.
 2. *Density floor.* Faces with ρ < 0.02 take the outer ε (ε_out, or 1 in the
-   vacuum run). pbsolve keeps 80 − 79ρ, down to 78.42 at ρ = 0.02.
+   vacuum run). PBsolve keeps 80 − 79ρ, down to 78.42 at ρ = 0.02.
 3. *Smoothing.* Where one of the six faces around a node has ρ > 0.02 and
    their values differ by less than 2 % (largest / smallest), the six faces
    take their mean: first the nodes of even, then of odd i + j + k.
@@ -3249,8 +3249,8 @@ against its source:
 
 | Faces beyond the cubes' rounding | synthetic (811 200 faces) | 1YCR (2 709 792 faces) |
 |---|---|---|
-| solvated run, pbsolve as is | 27 400 (max \|Δε\| 1.58) | 1 056 234 (1.59) |
-| reference run, pbsolve as is | 0 | 294 235 (19: faces on either side of the contour) |
+| solvated run, PBsolve as is | 27 400 (max \|Δε\| 1.58) | 1 056 234 (1.59) |
+| reference run, PBsolve as is | 0 | 294 235 (19: faces on either side of the contour) |
 | either run, with the four definitions | 0 | 0 |
 
 With the definitions, every face of both runs agrees with pyDelPhi to the
@@ -3258,52 +3258,52 @@ last printed digit, at 0 and 0.15 M. The full-protein node density matches
 too.
 
 **Ions.** pyDelPhi writes no ion map. Its potential acts as a fingerprint
-instead: pbsolve's solver run on pyDelPhi's dielectric maps and boundary
+instead: PBsolve's solver run on pyDelPhi's dielectric maps and boundary
 values reproduces pyDelPhi's potential (rms 1.4e-6 kT/e, synthetic) only
-with pbsolve's Born accessibility K = exp(−l_B/(2 r_ion)·(1/ε − 1/ε_out)).
+with PBsolve's Born accessibility K = exp(−l_B/(2 r_ion)·(1/ε − 1/ε_out)).
 The other candidates are far off:
 * the sign printed in Jia et al. (2017): 124 kT/e;
 * no exclusion: 2.4 kT/e;
 * DelPhi's R + r_ion spheres: 0.05 kT/e.
 
-So pyDelPhi keeps the ions out, as pbsolve does. Its κ comes from a Debye
+So pyDelPhi keeps the ions out, as PBsolve does. Its κ comes from a Debye
 length of 0.01990076478·√(ε T / I) Å. That is 7.9357 Å at 0.15 M, 80 and
 298.15 K, against 7.9292 Å from CODATA (+0.082 %); with it the rms drops
 from 2.4e-5 to 1.4e-6 kT/e.
 
 **Boundary.** pyDelPhi's coulombic boundary is Σ q e^(−κr)/(ε_out r), and in
 the vacuum run Σ q/r. With its κ it matches to 4e-6 of the largest value.
-pbsolve's `mdh` uses e^(−κ(r−a))/(1+κa): the same without ions, 15 % apart
+PBsolve's `mdh` uses e^(−κ(r−a))/(1+κa): the same without ions, 15 % apart
 at the box faces of 1YCR with 0.15 M.
 
 **Constants.** pyDelPhi uses CODATA 2006: e²/(4πε₀k) = 167 100.9163 Å K
-against 167 100.9469 (CODATA 2018, pbsolve). The difference is 1.83e-7, and
+against 167 100.9469 (CODATA 2018, PBsolve). The difference is 1.83e-7, and
 energies in kT scale with it.
 
 **Energies (kT).** In each block the rows are:
 * pyDelPhi as reported;
-* pbsolve's solver on pyDelPhi's maps, ion term and boundary values;
-* pbsolve's own pipeline with the four definitions, pyDelPhi's κ and its
+* PBsolve's solver on pyDelPhi's maps, ion term and boundary values;
+* PBsolve's own pipeline with the four definitions, pyDelPhi's κ and its
   boundary formula;
 * the same scaled to pyDelPhi's constant;
-* pbsolve as it is.
+* PBsolve as it is.
 
 | 1YCR | solvated | reference | ΔG_polar | salt effect |
 |---|---|---|---|---|
 | pyDelPhi, 0 M | 56 473.0626 | 58 094.5869 | −1621.5243 | |
-| pbsolve on pyDelPhi's maps | 56 473.0719 | 58 094.5966 | −1621.5247 | |
-| pbsolve, pyDelPhi's definitions | 56 473.0729 | 58 094.5975 | −1621.5246 | |
+| PBsolve on pyDelPhi's maps | 56 473.0719 | 58 094.5966 | −1621.5247 | |
+| PBsolve, pyDelPhi's definitions | 56 473.0729 | 58 094.5975 | −1621.5246 | |
 | … and pyDelPhi's constant | 56 473.0626 | 58 094.5869 | −1621.5243 | |
-| pbsolve | 56 473.9043 | 58 095.4205 | −1621.5163 | |
+| PBsolve | 56 473.9043 | 58 095.4205 | −1621.5163 | |
 | pyDelPhi, 0.15 M | 56 469.6978 | 58 094.5869 | −1624.8891 | −3.3648 |
-| pbsolve on pyDelPhi's maps | 56 469.7072 | 58 094.5966 | −1624.8895 | −3.3647 |
-| pbsolve, pyDelPhi's definitions | 56 469.7082 | 58 094.5975 | −1624.8894 | −3.3647 |
+| PBsolve on pyDelPhi's maps | 56 469.7072 | 58 094.5966 | −1624.8895 | −3.3647 |
+| PBsolve, pyDelPhi's definitions | 56 469.7082 | 58 094.5975 | −1624.8894 | −3.3647 |
 | … and pyDelPhi's constant | 56 469.6978 | 58 094.5869 | −1624.8891 | −3.3647 |
-| pbsolve | 56 470.5041 | 58 095.4205 | −1624.9164 | −3.4002 |
+| PBsolve | 56 470.5041 | 58 095.4205 | −1624.9164 | −3.4002 |
 
 * **Solvers agree.** On the same maps the solvers agree to 1.6e-7 relative:
   the source constant and the cubes' 6 digits.
-* **Definitions and constant explain the rest.** With all of them, pbsolve
+* **Definitions and constant explain the rest.** With all of them, PBsolve
   reproduces every pyDelPhi energy to its last printed digit: within 4.1e-5
   kT for 1YCR and 3e-5 kT for the synthetic molecule.
 * **What the definitions themselves change:**
@@ -3477,7 +3477,7 @@ Coulomb energy from ΔE_MM, which offsets most of them.
   (truncated towards zero, as C converts) in steps of `grid`. Each
   accessible point within 14 Å adds ρ̄ ε_iw[(σ/r)¹² − 2(σ/r)⁶] for r ≥ σ and
   −ρ̄ ε_iw inside, with σ = R_i + R_w and ε_iw = √(ε_i ε_w).
-* pbsolve tests the accessibility only within 14 Å; APBS tests every point
+* PBsolve tests the accessibility only within 14 Å; APBS tests every point
   of the cube, but beyond 14 Å the term is 0 either way. The atoms run in
   parallel, and every sum keeps APBS' order.
 
@@ -3490,7 +3490,7 @@ digits, ≤ 2.2e-13 relative).
 **APBS 3.4.1, live** (`pbsolve.apbs.apolar_energy`; largest relative
 difference of area, volume, dispersion and total):
 
-| case | atoms | time pbsolve / APBS | terms | per atom |
+| case | atoms | time PBsolve / APBS | terms | per atom |
 |---|---|---|---|---|
 | neopentane, alkane protocol | 17 | 0.025 / 0.38 s | 1.1e-13 (volume identical) | 2.5e-13 |
 | synthetic molecule (2 atoms of radius 0), srad 1.4, sdens 10, grid 0.5 | 30 | 0.013 / 0.18 s | 4.4e-14 (volume identical) | 3.8e-13 |
@@ -3500,7 +3500,7 @@ difference of area, volume, dispersion and total):
 For 1YCR the radii and well depths come from APBS' `vparam-amber-parm94.dat`
 by residue and atom name, with HIS, OXT and the N-terminal H2/H3 mapped to
 HIE/HID/HIP, O and H (pdb2pqr's AMBER names are not all in that file; APBS
-itself would reject this PQR with that file). pbsolve runs on 18 threads,
+itself would reject this PQR with that file). PBsolve runs on 18 threads,
 APBS on one.
 
 **1YCR's terms** (kcal/mol, 0.5 Å grid): area 5957.7 Å², volume 17 507 Å³;
@@ -3584,10 +3584,10 @@ ACE-ALA-ARG-LYS-TRP-NME (92 atoms, +2 e) and ACE-GLU-ASP-PHE-NME (59 atoms,
 −2 e), the ligand shifted along y; OpenMM `NoCutoff`, Reference platform,
 E_int = E(all) − E(receptor only) − E(ligand only) + E(none), with the
 other group's charges and ε switched off (bonded terms and the 1-4
-exceptions stay inside the molecules); pbsolve parameters from
+exceptions stay inside the molecules); PBsolve parameters from
 `charges_from_system` and `lennard_jones_from_system`:
 
-| shift (Å) | closest pair (Å) | OpenMM (kcal/mol) | pbsolve | Coulomb | LJ | rel. diff |
+| shift (Å) | closest pair (Å) | OpenMM (kcal/mol) | PBsolve | Coulomb | LJ | rel. diff |
 |---|---|---|---|---|---|---|
 | 11 | 1.72 | 5.54656389 | 5.54656389 | −106.72 | 112.26 | 1.7e-12 |
 | 13 | 3.10 | −96.03719065 | −96.03719065 | −94.94 | −1.10 | 2.4e-13 |
@@ -3731,14 +3731,14 @@ following, with mismatches counted in dielx, diely, dielz and kappa:
 | 16, spl2 | −15.3 / 30.1 | 2.0, 7.5 Å | 97³, 100 Å | 0 | 270 550–270 785 |
 | 4, spl2 | −20 / 40, both surfaces on node planes (grid centre z = 0) | none | 33³, 64 Å | 0 | 21 620–22 721 |
 
-`draw_membrane2` takes the x spacing for the axis's y coordinate. pbsolve
-takes the y spacing. The two agree on APBS' cubic grids, and pbsolve's axis
+`draw_membrane2` takes the x spacing for the axis's y coordinate. PBsolve
+takes the y spacing. The two agree on APBS' cubic grids, and PBsolve's axis
 stays at the centre on others.
 
 **Energies against APBS.** APBS solves its edited maps (`usemap`, `bcfl
-zero`), pbsolve its own, on one 65³ level (helix 8, pdie 2, 0.1 M):
+zero`), PBsolve its own, on one 65³ level (helix 8, pdie 2, 0.1 M):
 
-| | APBS (kJ/mol) | pbsolve (APBS units) | rel. |
+| | APBS (kJ/mol) | PBsolve (APBS units) | rel. |
 |---|---|---|---|
 | solvated, water | 3979.283 | 3979.332 | 1.2e-5 |
 | solvated, membrane | 4251.097 | 4251.110 | 3.1e-6 |
@@ -3756,7 +3756,7 @@ stratified medium by a Hankel transform in the plane: the log-derivative
 y = ε g'/g of the decaying solutions is carried through the layers, and
 g(z₀) = 2l_B/(y_below − y_above). For a uniform slab it equals the image
 series of Parsegian (1969) to 1e-15. The Greene profile is cut into
-0.01 Å layers. pbsolve used focusing from a 150 Å box to 24 Å:
+0.01 Å layers. PBsolve used focusing from a 150 Å box to 24 Å:
 
 | membrane | salt | exact (kcal/mol) | 0.5 Å | 0.25 Å |
 |---|---|---|---|---|
@@ -4091,7 +4091,7 @@ default w = 0.3 Å is the paper's value (it sets w_m = w = 0.3 Å) and the
 default of CHARMM's `MSW`; CHARMM's membrane examples use `msw 2.5`. The
 paper writes that "the surface area becomes zero inside the membrane", so
 the non-polar attraction acts only at the interface. GBSW integrates the
-switch over its smoothed molecular surface; pbsolve applies it to the
+switch over its smoothed molecular surface; PBsolve applies it to the
 points of its SASA.
 
 **Checks** (Rust `the_membrane_switch_is_smooth_and_symmetric`,
@@ -4200,7 +4200,7 @@ Jonsson (2018) as reconstructed here (−15 % at φ = 0.9, 5000 frames).
 
 **A real trajectory.** MDM2–p53 (1YCR, 1670 atoms), amber14 + OBC2
 implicit solvent in OpenMM 8.6, 200 ps equilibration, 5 ns at 300 K, a
-frame every 5 ps (1000 frames); MM-PBSA solvation terms by pbsolve on CUDA
+frame every 5 ps (1000 frames); MM-PBSA solvation terms by PBsolve on CUDA
 (0.15 M, 0.53 s per frame for the three species), gas-phase interaction
 by `interaction_energy`.
 
@@ -4289,7 +4289,7 @@ are those of `npbe`.
 equation has the first integral u'² = (2κ²/φ0) ln(1 − φ0 + φ0 cosh u)
 [Borukhov et al. 1997; Kilic et al. 2007]. For φ0 → 0 this is
 Gouy–Chapman, 4κ² sinh²(u/2). Integrated by quadrature, it gives the exact
-profile from u(0) = 6 kT/e at 0.15 M. pbsolve solves a slab whose boundary
+profile from u(0) = 6 kT/e at 0.15 M. PBsolve solves a slab whose boundary
 carries that profile, with `solve_maps`:
 
 | h (Å) | npbe (point ions) | smpbe, a = 3 Å | smpbe, a = 7 Å |
@@ -4359,7 +4359,7 @@ nonlinearity, and Newton needs fewer steps. On 1YCR 6 Å ions raise
 **Notes.**
 * **Size of an ion.** There is no single right value. Chu et al. (2007)
   fitted sizes to ion-counting data on DNA; Silalahi et al. used a = 2–16 Å.
-* **Stern layer.** pbsolve keeps its Stern layer (`ion_radius`) with
+* **Stern layer.** PBsolve keeps its Stern layer (`ion_radius`) with
   `smpbe`. Silalahi et al. argue that combining both counts the excluded
   volume twice; set `ion_radius=0` to follow them.
 * **Not done.** Species of different sizes (APBS' `size` ≠ 1 and the
@@ -4458,7 +4458,7 @@ columns but the first on the minimised structures):
   (ε 2: 0.60 → 0.37), as Dong, Li & Wang (2025) found for MM/PBSA with a
   dispersion term.
 * *APBS:* mcl1 at ε 2, each complex on its own APBS grid
-  (`dime_policy="apbs"`). APBS 3.4.1 and pbsolve agree on every ΔΔG_polar to
+  (`dime_policy="apbs"`). APBS 3.4.1 and PBsolve agree on every ΔΔG_polar to
   0.0002 kcal/mol in APBS units (25/25 binding verdicts), so both give
   R 0.71 [0.53, 0.85]; on the shared target grid R is 0.74.
 * *Electrostatic consistency:* with one interior dielectric, the grid's
@@ -4504,7 +4504,7 @@ and GPU timings remain (ROADMAP 4.19).
 **Change.** `polar_gradient` (`gradient.rs`) returns ΔG_polar with its
 derivatives with respect to every atom's charge, to `pdie` and `sdie` (0.1.8)
 and, on the spline surfaces, to every atom's position and radius (0.1.9).
-They are the derivatives of the discrete energy pbsolve reports, through
+They are the derivatives of the discrete energy PBsolve reports, through
 every focusing level and the outer boundary condition.
 
 **Method.** One state's energy is G = ½ wᵀu_L, the energy weights w (the
@@ -4732,7 +4732,7 @@ downloaded, not redistributed), ten proteins with at least eight values
 that prepare without dropping metal ions, modified residues or ligands and
 whose numbering matches the PDB file (2LZT, 1DE3, 1ERT, 1GOA, 1STN, 2RN2,
 1RGG, 1ERU, 1TRS, 1TRW; eight skipped: 3FT7 numbering, 1RDD, 1IG5, 1IGV Mg
-or Mn, 3ICB, 4ICB Ca, 1NLX Zn and ligands, 3WU2 ligands). pbsolve: PARSE,
+or Mn, 3ICB, 4ICB Ca, 1NLX Zn and ligands, 3WU2 ligands). PBsolve: PARSE,
 0.1 M, 298.15 K, default grid, titration from pH −10 to 24; PROPKA 3.5.1 on
 the same PDB files; the null model is the model pKa. 186 sites have a value
 from every method:
@@ -4741,9 +4741,9 @@ from every method:
 |---|---|---|---|
 | null model (model pKa) | 1.16 | 0.73 | 0.83 |
 | PROPKA 3.5.1 | 0.82 | 0.60 | 0.92 |
-| pbsolve, pdie 4 | 2.59 | 1.78 | 0.73 |
-| pbsolve, pdie 8 | 1.62 | 1.18 | 0.84 |
-| pbsolve, pdie 20 | 1.39 | 1.00 | 0.86 |
+| PBsolve, pdie 4 | 2.59 | 1.78 | 0.73 |
+| PBsolve, pdie 8 | 1.62 | 1.18 | 0.84 |
+| PBsolve, pdie 20 | 1.39 | 1.00 | 0.86 |
 
 | Group | n | null | PROPKA | pdie 4 | pdie 8 | pdie 20 |
 |---|---|---|---|---|---|---|
@@ -4756,7 +4756,7 @@ from every method:
 | N terminus | 2 | 0.81 | 1.30 | 5.16 | 3.08 | 1.70 |
 | C terminus | 3 | 0.94 | 0.16 | 2.95 | 1.31 | 0.31 |
 
-| Protein | n | null | PROPKA | pbsolve, pdie 20 |
+| Protein | n | null | PROPKA | PBsolve, pdie 20 |
 |---|---|---|---|---|
 | 2LZT | 21 | 1.19 | 0.55 | 1.18 |
 | 1DE3 | 20 | 0.55 | 0.75 | 1.61 |

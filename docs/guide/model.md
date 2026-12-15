@@ -1,6 +1,6 @@
 # Physical model
 
-pbsolve solves the linearized Poisson–Boltzmann equation (LPBE) the way APBS
+PBsolve solves the linearized Poisson–Boltzmann equation (LPBE) the way APBS
 does, in APBS' dimensionless form (the nonlinear equation is
 [below](#nonlinear-equation)):
 
@@ -138,7 +138,7 @@ within 1–3 % of the exact solution at 0.5 Å, and ΔΔG_polar of binding for
 consequences:
 
 * A charged atom of radius 0 must lie inside the contour; otherwise its
-  charge sees different dielectrics in the two states and pbsolve refuses
+  charge sees different dielectrics in the two states and PBsolve refuses
   it. Give it a radius (for example `Molecule.with_radii("mbondi2")`) or
   raise `gauss_contour`. Charges just inside the contour make results
   noisier.
@@ -149,7 +149,7 @@ consequences:
   ion density diverges at the charges inside the molecule. `"smpbe"` bounds
   the density and works.
 
-**Compared with DelPhi.** pbsolve evaluates the formulas above as they stand.
+**Compared with DelPhi.** PBsolve evaluates the formulas above as they stand.
 DelPhi's Gaussian model, as implemented in pyDelPhi [Panday, Zhao & Alexov
 2026], differs from them in a few definitions:
 * it cuts the atomic Gaussians at max(3σR_max, R_max + r_ion) plus half a
@@ -160,12 +160,12 @@ DelPhi's Gaussian model, as implemented in pyDelPhi [Panday, Zhao & Alexov
 * it uses a slightly different Debye length and a screened-Coulomb boundary
   without the (1 + κa) factor.
 
-With these definitions pbsolve reproduces pyDelPhi's maps face for face and
+With these definitions PBsolve reproduces pyDelPhi's maps face for face and
 its energies to the last printed digit. Without them, ΔG_polar of 1YCR
 differs by 5e-6 (relative) and the salt effect by 1 %
 (`scripts/compare_pydelphi.py`, [validation](../VALIDATION)). pyDelPhi
 applies the ions' Born penalty with the sign that keeps them out, as
-pbsolve does.
+PBsolve does.
 * All ion species need one valence and one radius (one penalty).
 
 A calculation takes about 1.5 times as long as with `"mol"` on a GPU (the
@@ -240,7 +240,7 @@ surface and on each other:
   ΔG = −(q²/2a)(1/`pdie` − 1/`sdie`) for any interior value.
 * Off-centre charges follow the Kirkwood solution for the sphere's interior
   value.
-* For two spheres with interiors 4 and 10, pbsolve lies within 0.3–0.7 % of
+* For two spheres with interiors 4 and 10, PBsolve lies within 0.3–0.7 % of
   the exact solution at 0.25 Å ([validation](../VALIDATION)).
 
 For binding energies the force field's Coulomb term has to be replaced by
@@ -268,7 +268,7 @@ from `zmem` to `zmem + lmem` (Å), without mobile ions [Callenberg et al.
 2010]. The rule is that of APBS' `draw_membrane2` (APBSmem): every
 dielectric face in the slab that is not solute gets the membrane's
 dielectric, and every node in the slab loses its ions. APBS itself has no
-keyword for it; `draw_membrane2` edits APBS' maps. pbsolve's maps are
+keyword for it; `draw_membrane2` edits APBS' maps. PBsolve's maps are
 identical to its output node for node (`mol` and `spl2`, with and without
 an exclusion cone; [validation](../VALIDATION)).
 
@@ -340,7 +340,7 @@ no longer ends at the faces of the box, and the solute sees its images
 through it. APBS has no periodic boundaries; Amber's `bcopt=10` is
 periodic in all three directions on a single grid and is what it
 recommends for membranes [Xiao et al. 2017]; a laterally periodic model is
-that of Ji et al. (2018). pbsolve keeps focusing:
+that of Ji et al. (2018). PBsolve keeps focusing:
 
 * **Grids.** The outermost grid spans exactly one period in x and y
   (`GridSpec.with_period`; `make_grid` and the results report it) and is
@@ -386,7 +386,7 @@ the array acts as a charged sheet whose potential across the slab,
 π l_B σ L/ε_m with σ = Q/A, grows with the thickness and the inverse area
 of the cell. For a unit charge in the middle of a 30 Å slab the images add
 +1.77 kcal/mol to ΔG_polar with a 30 Å period and +0.05 with 60 Å, which
-pbsolve reproduces to 3e-4 and 8e-5 of the exact lattice sum
+PBsolve reproduces to 3e-4 and 8e-5 of the exact lattice sum
 ([validation](../VALIDATION)). The sheet potential follows the slab's
 thickness on the coarsest grid, so that grid has to resolve the slab in z:
 with 3.1 Å coarse spacing in z the 30 Å case was off by 13 %, alternating
@@ -438,7 +438,7 @@ $$
 \;\big[+\,\tfrac12 C V^2\big].
 $$
 
-The middle term has no ½: the charges sit in an external field. pbsolve
+The middle term has no ½: the charges sit in an external field. PBsolve
 returns it as `result.membrane_potential_energy` and adds it to
 `result.energy` and to the per-atom energies. The capacitive term is left
 out: Roux shows that the changes of the capacitive energy in typical
@@ -456,7 +456,7 @@ linear in V.
 
 **Checks.** For a uniform slab the field is known exactly: it decays
 exponentially in the baths and is linear in the slab, with V/2 in the
-middle. pbsolve's field matches it to 2e-9 V in the middle and to 1e-4 V
+middle. PBsolve's field matches it to 2e-9 V in the middle and to 1e-4 V
 in the baths (1e-5 V 25 Å from the membrane). Inside the slab it is off by
 up to 0.5 % of V, because the slab's faces are placed within one cell. An
 ion 30 Å below the membrane gets 0.9998·qV. The energy is linear and
@@ -637,7 +637,7 @@ membrane", which assumes uniform protein–lipid non-polar interactions). The
 switch is continuous with its slope. Its half-width w (`membrane_switch`)
 is 0.3 Å by default, the value of Im et al. and CHARMM's default `MSW`;
 CHARMM's membrane examples use 2.5 Å. GBSW applies the switch to the points
-of its own smoothed surface; pbsolve applies it to the points of its SASA,
+of its own smoothed surface; PBsolve applies it to the points of its SASA,
 and γ and β stay those of the plain term. Because the lattice points are
 evenly spaced in z, the weighted area of a sphere equals 2πR∫H dz (Archimedes)
 to the lattice's resolution. A membrane that does not reach the molecule
@@ -741,7 +741,7 @@ parts [Gilson et al. 1993; Im, Beglov & Roux 1998]:
   boundary force over grid placements. A spacing well below 2·`swin`
   reduces it.
 * **Grid.** Every atom's boundary force needs the finest grid to extend
-  radius + `swin` + `srad` and one node beyond the atom; pbsolve fails
+  radius + `swin` + `srad` and one node beyond the atom; PBsolve fails
   rather than dropping the force, as APBS does.
 
 The [validation record](../VALIDATION) has the derivation and the checks
@@ -810,7 +810,7 @@ print(f"{len(gm.maps)} levels; finest: largest |dΔG/dε| {abs(fine['eps_x']).ma
 ### PyTorch and JAX
 
 `pbsolve.torch.polar_energy` and `pbsolve.jax.polar_energy` make ΔG_polar
-a differentiable function for PyTorch or JAX (install either yourself; pbsolve
+a differentiable function for PyTorch or JAX (install either yourself; PBsolve
 does not depend on them). The gradient is that of `polar_gradient`, so the
 same options apply; fix the grid when positions or radii change, so that the
 energy is smooth in them. With PyTorch, fitting the interior dielectric

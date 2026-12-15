@@ -1,7 +1,7 @@
 # Linear solver
 
 Each grid level is a sparse, symmetric positive definite linear system.
-pbsolve solves it with preconditioned conjugate gradients (CG) until the
+PBsolve solves it with preconditioned conjugate gradients (CG) until the
 relative residual ‖r‖/‖b‖ falls below `tol` (default 1e-8). The
 preconditioner decides how many iterations that takes; it does not change
 the answer beyond that tolerance.
@@ -66,7 +66,7 @@ GPU had to wait for them.
 ## When CG does not converge
 
 A solve that does not reach `tol` within `max_iter` iterations (default
-20000) raises {py:class}`pbsolve.ConvergenceError`, a `RuntimeError`; pbsolve
+20000) raises {py:class}`pbsolve.ConvergenceError`, a `RuntimeError`; PBsolve
 never returns an unconverged result. With the multigrid preconditioners CG
 normally needs 10–20 iterations, so reaching the limit points to a problem
 with the input or the settings rather than to a small `max_iter`.
@@ -137,7 +137,7 @@ to rounding (1e-13 relative or better); see [CPU and GPU](platforms.md).
 {py:meth}`~pbsolve.Solver.maps` returns the coefficient maps of one focusing
 level (dielectric on the three face grids, κ̄², charges), and
 {py:meth}`~pbsolve.Solver.solve_maps` solves the LPBE (or, with `equation="npbe"`, the nonlinear equation) for maps and boundary
-values you supply. Feeding APBS' own maps into `solve_maps` tests pbsolve's
+values you supply. Feeding APBS' own maps into `solve_maps` tests PBsolve's
 discretisation and solver in isolation, which is how the
 [APBS comparison](apbs.md) locates any difference.
 

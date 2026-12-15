@@ -1,6 +1,6 @@
 # CPU and GPU
 
-pbsolve runs the same algorithm on the CPU (all cores) and on NVIDIA GPUs
+PBsolve runs the same algorithm on the CPU (all cores) and on NVIDIA GPUs
 through CUDA. `platform="auto"`, the default, uses CUDA when it is usable and
 the CPU otherwise; `"CPU"` and `"CUDA"` force one. `device` picks the GPU.
 
@@ -21,15 +21,15 @@ analytic energy and against each other.
 
 ## What CUDA needs
 
-* An NVIDIA driver. The CUDA toolkit is **not** needed: pbsolve compiles its
+* An NVIDIA driver. The CUDA toolkit is **not** needed: PBsolve compiles its
   kernels for your GPU at runtime with NVRTC.
-* The NVRTC library of the CUDA major version pbsolve was built for
+* The NVRTC library of the CUDA major version PBsolve was built for
   (`cuda_info()["cuda_major"]`): the conda package `cuda-nvrtc`, or the pip
   package `nvidia-cuda-nvrtc-cu12` (CUDA 12) or `nvidia-cuda-nvrtc`
-  (CUDA 13). pbsolve finds it in the active environment. With the Linux and
+  (CUDA 13). PBsolve finds it in the active environment. With the Linux and
   Windows wheels (built for CUDA 12), `pip install "pbsolve[cuda12]"` installs it.
 
-If anything is missing, a CUDA-enabled pbsolve still works on the CPU, and
+If anything is missing, a CUDA-enabled PBsolve still works on the CPU, and
 `cuda_info()["reason"]` says why CUDA is not available. `platform="CUDA"`
 then raises `RuntimeError` instead of falling back.
 
@@ -67,7 +67,7 @@ Everything runs in double precision except the preconditioner's V-cycle with
 the default `"multigrid-f32"`. The surface points of the molecular surface
 and the analytic `mdh` boundary stay on the CPU: on consumer GPUs, whose
 double-precision throughput is 1/32 to 1/64 of single precision, a GPU
-version of the `mdh` sum would be slower. pbsolve solves the reference state
+version of the `mdh` sum would be slower. PBsolve solves the reference state
 first; meanwhile the CPU builds the solvated state's surface and boundary.
 The [tutorial](../tutorial) (section 7) shows the stages and
 their timings, and [Architecture](../ARCHITECTURE) the details.

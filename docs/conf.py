@@ -22,9 +22,9 @@ ROOT = DOCS.parent
 with open(ROOT / "Cargo.toml", "rb") as f:
     release = tomllib.load(f)["workspace"]["package"]["version"]
 
-project = "pbsolve"
+project = "PBsolve"
 author = "pbsolve contributors"
-copyright = "2026, pbsolve contributors"
+copyright = "2026, PBsolve contributors"
 version = release
 
 # The tutorial lives next to the examples, where it is run and tested; the
@@ -71,7 +71,7 @@ napoleon_google_docstring = False
 napoleon_numpy_docstring = True
 
 html_theme = "sphinx_wagtail_theme"
-html_title = f"pbsolve {release}"
+html_title = f"PBsolve {release}"
 html_static_path = ["_static"]
 html_favicon = "_static/pbsolve-mark.svg"
 REPO = "https://github.com/Bio-Otto/pbsolve"

@@ -1,6 +1,6 @@
 # User guide
 
-These pages explain pbsolve topic by topic: what each setting means, what it
+These pages explain PBsolve topic by topic: what each setting means, what it
 changes, and which tool to use for a job. The [tutorial](../tutorial) covers
 the same ground once, in order and with outputs; the
 [API reference](../reference) lists every class, function and parameter.

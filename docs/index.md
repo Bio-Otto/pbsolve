@@ -1,4 +1,4 @@
-# pbsolve
+# PBsolve
 
 **Fast Poisson–Boltzmann electrostatics and solvation energies: Rust core,
 CPU and CUDA backends, Python API.**
@@ -30,7 +30,7 @@ version you are reading).
 
 ```{toctree}
 :maxdepth: 1
-:caption: Using pbsolve
+:caption: Using PBsolve
 
 installation
 tutorial

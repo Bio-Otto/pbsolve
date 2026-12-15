@@ -87,7 +87,7 @@ interactions. On 186 measured pKa values of ten proteins
 |---|---|
 | model pKa values alone (null model) | 1.16 |
 | PROPKA 3.5.1 | 0.82 |
-| pbsolve, `pdie=4` / `8` / `20` | 2.59 / 1.62 / 1.39 |
+| PBsolve, `pdie=4` / `8` / `20` | 2.59 / 1.62 / 1.39 |
 
 Use `pdie=20`. The single-structure values trail the null model overall:
 the intrinsic pKa values alone are about as good as it (1.18), and the

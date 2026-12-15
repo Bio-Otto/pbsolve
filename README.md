@@ -1,4 +1,4 @@
-<h1 align="center"><img src="https://raw.githubusercontent.com/Bio-Otto/pbsolve/main/docs/_static/pbsolve-logo.svg" alt="pbsolve: MMPBSA Analysis Suite" width="720"></h1>
+<h1 align="center"><img src="https://raw.githubusercontent.com/Bio-Otto/pbsolve/main/docs/_static/pbsolve-logo.svg" alt="PBsolve: MMPBSA Analysis Suite" width="720"></h1>
 
 **Fast Poisson–Boltzmann electrostatics and solvation energies — Rust core, CPU/CUDA backends, Python API.**
 
@@ -7,7 +7,7 @@ reference, validation). `stable` is the latest release, `latest` the main
 branch, and every release vX.Y.0 keeps its own version.
 
 <!-- docs-intro-start -->
-pbsolve computes electrostatic potentials and polar solvation energies of
+PBsolve computes electrostatic potentials and polar solvation energies of
 biomolecules from the Poisson–Boltzmann equation, on the CPU or on NVIDIA GPUs,
 and plugs directly into simulation and MM-PBSA workflows. The current release
 solves the linearized and the nonlinear equation with finite differences and
@@ -117,7 +117,7 @@ pbsolve info        # build / CUDA status and the reason if CUDA is unavailable
 
 ## Input files
 
-pbsolve reads simulation output directly — no conversion step:
+PBsolve reads simulation output directly — no conversion step:
 
 | kind | formats |
 |---|---|
@@ -226,7 +226,7 @@ Field protein–ligand benchmark (`scripts/binding_benchmark.py`).
 
 ## Status
 
-pbsolve is young (0.x); the API may still change. Validation numbers and
+PBsolve is young (0.x); the API may still change. Validation numbers and
 the GPU status are in `docs/VALIDATION.md`, the design in `docs/ARCHITECTURE.md`,
 the development plan in `docs/ROADMAP.md`, packaging in `docs/PACKAGING.md`.
 
@@ -253,7 +253,7 @@ tests/                pytest suite;  `cargo test -p pbsolve-core` for Rust tests
 * Sitkoff D, Sharp KA, Honig B. Accurate calculation of hydration free
   energies using macroscopic solvent models. *J. Phys. Chem.* 98, 1978 (1994).
 
-pbsolve is an independent project and is not affiliated with or endorsed by the
+PBsolve is an independent project and is not affiliated with or endorsed by the
 authors of the software cited above.
 
 ## License

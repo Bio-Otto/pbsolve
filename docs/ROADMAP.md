@@ -1,4 +1,4 @@
-# pbsolve development roadmap
+# PBsolve development roadmap
 
 Status: draft for v0.1–v1.0, written after v0.0.1 (November 2026).
 Each item states **why** (the scientific or engineering gap, with literature),
@@ -6,9 +6,9 @@ Each item states **why** (the scientific or engineering gap, with literature),
 Items are implemented from the published equations; see
 [Licensing guardrails](#7-licensing-guardrails) before reading other codes.
 
-## 1. Where pbsolve should stand
+## 1. Where PBsolve should stand
 
-pbsolve aims to be a fast, accurate and openly licensed Poisson–Boltzmann
+PBsolve aims to be a fast, accurate and openly licensed Poisson–Boltzmann
 engine for **ensembles**: many conformations from simulations, several species
 per frame (complex, receptor, ligand), on CPUs and GPUs, with numbers that come
 with an error estimate. Four properties set the direction:
@@ -22,7 +22,7 @@ with an error estimate. Four properties set the direction:
    errors: −4.7 / −1.1 / −1.3 / −0.9 % at 0.5 / 0.33 / 0.25 / 0.2 Å).
    Interface-aware discretisations reach second-order convergence and
    grid-independent energies [Zhou, Feig & Wei 2008; Wei, Luo & Qi 2019; Wei
-   et al. 2019]. pbsolve should offer these and report a discretisation-error estimate.
+   et al. 2019]. PBsolve should offer these and report a discretisation-error estimate.
 3. **Several solution methods behind one API.** Finite differences with
    multigrid now; later boundary-element and domain-decomposition solvers
    (Section 5), sharing the molecule, dielectric model, energies and validation suite.
@@ -92,7 +92,7 @@ than whichever `libnvrtc.so` the loader finds first, and compile to CUBIN for
 the detected architecture, so a newer NVRTC works with an older driver (open
 issue in `docs/VALIDATION.md`). Run the CUDA 12 build.
 *Status: done (0.0.2).*
-* NVRTC is loaded by pbsolve itself: `$PBSOLVE_NVRTC`, then the versioned
+* NVRTC is loaded by PBsolve itself: `$PBSOLVE_NVRTC`, then the versioned
   name of the build's major, then `libnvrtc.so`. The Python preload also finds
   pip's `nvidia-cuda-nvrtc*`.
 * Kernels are compiled to a CUBIN for the device; PTX is used only for GPUs
@@ -260,7 +260,7 @@ interface waits for a geometric surface input.*
   order like one sphere. The association energy on one grid is within
   0.002 kcal/mol with `vdw`; with `mol`, APBS' sampled probe positions add
   0.011–0.019 kcal/mol at every spacing.
-* Planar interface: pbsolve's input is atoms, so a dielectric half-space can
+* Planar interface: PBsolve's input is atoms, so a dielectric half-space can
   only be set up through hand-made maps (`Solver.solve_maps`). That would
   test the operator but not the surface construction. Large-sphere charges
   near the surface already probe the flat limit. The test follows when a
@@ -421,7 +421,7 @@ runs.
 *Status (v0.1.0):* done except the DOI. The README links the site; a
 release installs with pip from its tag (checked in clean environments, CPU
 and CUDA builds); the site has a version per release (`stable` = the latest
-release); the theme is `sphinx-wagtail-theme` 6.6.0 with the pbsolve logo;
+release); the theme is `sphinx-wagtail-theme` 6.6.0 with the PBsolve logo;
 CI passes on Linux, macOS and Windows. The DOI needs the repository enabled
 on Zenodo before a release is created.
 
@@ -469,7 +469,7 @@ first PyPI upload waits for the maintainer's trusted publisher.*
 
 **R3 Speed on reference hardware.** A first measurement on a shared machine
 (2026-11-15; GPU 94 % busy with other jobs): 1YCR, 0.15 M, 129³ with two
-focusing levels takes 8.96 s with APBS 3.4.1, 2.52 s with pbsolve on 18 CPU
+focusing levels takes 8.96 s with APBS 3.4.1, 2.52 s with PBsolve on 18 CPU
 threads and 0.48 s on an RTX 2080 SUPER. Repeat this on an idle machine for
 several system sizes, with matched and unmatched CPU thread counts, and on at
 least two further NVIDIA GPU generations (consumer and data-centre).
@@ -481,7 +481,7 @@ implements DelPhi's Gaussian dielectric and salt model; it is AGPL-3.0, so
 it runs only as a separate program and only its outputs are compared
 (section 7). Compare dielectric and ion maps and solvated-state energies on
 shared grids with the same σ, interior dielectric and radii, and solvation
-energies with pdie = 1, where pbsolve's contour reference coincides with Li
+energies with pdie = 1, where PBsolve's contour reference coincides with Li
 et al.'s (vacuum beyond the contour).
 *Evidence:* every difference in the maps explained to the last digit or by a
 stated difference in definition (e.g. DelPhi's cutoff at 3σ, the sign of the
@@ -497,7 +497,7 @@ repeats it when pyDelPhi is installed.
   * faces of density < 0.02 take the outer ε;
   * the six faces around a node are averaged where they differ by < 2 %;
   * the vacuum contour is drawn on the density.
-* Ions: pyDelPhi uses the Born penalty with pbsolve's sign (keeping ions
+* Ions: pyDelPhi uses the Born penalty with PBsolve's sign (keeping ions
   out). The difference is its Debye constant (+0.082 % length).
 * Boundary and constants: a screened-Coulomb boundary without (1+κa), and
   CODATA 2006 constants (1.83e-7).
@@ -594,7 +594,7 @@ dropped (last point).*
   against experiment in the binding benchmark (4.19). I found no residue
   dielectrics fitted for PB. The "two-valued" interior dielectric of
   [Akkus et al. 2023] is ε = 1 (or 2) for the Coulomb term and 2–4 for the
-  polar term, which an MM-PBSA run with pbsolve already does (ΔE_MM from the
+  polar term, which an MM-PBSA run with PBsolve already does (ΔE_MM from the
   force field, `pdie` for PB).
 
 **4.17 Membranes.** Implicit membrane slab with a depth-dependent dielectric,
@@ -662,7 +662,7 @@ sets. Report correlations with experiment and the effect of each option
 (4.8, 4.13, 4.14, 4.16), plus timing. Recent work shows MM/PBSA can beat
 MM/GBSA for some classes (e.g. cyclic peptides) after protocol tuning [Brief.
 Bioinform. 2025], and that PBSA solvation can be combined with machine-learned
-potentials for the gas-phase term [AIQM-PBSA, ChemRxiv 2026]: pbsolve should
+potentials for the gas-phase term [AIQM-PBSA, ChemRxiv 2026]: PBsolve should
 be the solvation engine in such workflows, not a fixed protocol.
 *Status (0.1.7): done for single structures; an MD-averaged protocol and GPU
 timings remain.*
@@ -695,7 +695,7 @@ continuum models closer to explicit solvent [Katzberger & Riniker 2023, 2024;
 J. Chem. Phys. 164, 054107 (2026)]. Each needs a fast, deterministic,
 differentiable PB reference. Machine-learned level-set surfaces [Wei, Zhao &
 Luo 2021] show how surface computation can become GPU-friendly and
-differentiable. pbsolve provides the solver and data pipeline; trained
+differentiable. PBsolve provides the solver and data pipeline; trained
 models are separate, optional packages.
 *Status (0.2.0): done; the nonlinear equations remain outside it.*
 * `Solver.polar_gradient` (`gradient.rs`): dΔG_polar/dq of every atom and
@@ -840,7 +840,7 @@ Observables     energies, potential at points / on grids, forces, adjoint gradie
 
 ## 7. Licensing guardrails
 
-* pbsolve stays MIT (plus the BSD notices in `THIRD_PARTY_NOTICES.md`).
+* PBsolve stays MIT (plus the BSD notices in `THIRD_PARTY_NOTICES.md`).
   Implement methods from **papers**. Do not copy or translate code from
   copyleft or non-OSI projects; for example NextGenPB is GPL-3.0, pyDelPhi
   AGPL-3.0 and PROPKA LGPL-2.1. Check the license of any other code before

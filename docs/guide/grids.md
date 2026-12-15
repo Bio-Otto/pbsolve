@@ -1,11 +1,11 @@
 # Grids and focusing
 
-pbsolve uses APBS' `mg-auto` scheme: a coarse grid large enough for the
+PBsolve uses APBS' `mg-auto` scheme: a coarse grid large enough for the
 analytic [boundary condition](model.md#boundary-condition), then a finer grid
 around the molecule that takes its boundary values from the coarse solution
 ("focusing"). Both levels have the same number of nodes. When the spacing
 shrinks by more than a factor of 4, APBS inserts intermediate levels, and so
-does pbsolve. Energies and potentials come from the finest level.
+does PBsolve. Energies and potentials come from the finest level.
 
 A {py:class}`pbsolve.GridSpec` describes this set of grids.
 
@@ -107,7 +107,7 @@ print(finer.fine_spacing, len(finer.levels), "levels")
 
 ## Node counts and APBS
 
-pbsolve's automatic grids use `8k+1` nodes per axis, which gives a fine choice
+PBsolve's automatic grids use `8k+1` nodes per axis, which gives a fine choice
 of sizes and suits the multigrid preconditioner. APBS silently replaces a
 `dime` above 65 that is not `32c+1` by a smaller value (121 becomes 97), so a
 comparison with APBS needs grids it keeps. `dime_policy="apbs"` builds those
