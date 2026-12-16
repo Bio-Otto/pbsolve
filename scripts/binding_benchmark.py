@@ -72,6 +72,8 @@ PROTOCOLS = {
     "eps2-fractional": {"pdie": 2.0, "interface": "fractional"},
     "eps4-fractional": {"pdie": 4.0, "interface": "fractional"},
     "gauss": {"surface": "gauss", "pdie": 1.0},
+    "eps2-spl2": {"pdie": 2.0, "surface": "spl2"},  # smooth surfaces: the radius gradient exists on them
+    "eps2-spl4": {"pdie": 2.0, "surface": "spl4"},
     "residue-eps": {"pdie": 1.0},
 }
 # Protocols whose electrostatic binding energy is Δ(reference) + ΔΔG_polar from the grid, not Coulomb/pdie:

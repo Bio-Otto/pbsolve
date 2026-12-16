@@ -2,6 +2,17 @@
 
 ## Unreleased
 
+## 0.2.5 — 2026-12-16
+
+### Added
+
+- `scripts/binding_benchmark.py` gains the `eps2-spl2` and `eps2-spl4`
+  protocols: the interior dielectric of 2 on the spline surfaces, which are
+  the smooth surfaces the radius gradient is defined on. On the Open Force
+  Field set they rank below the molecular surface — mean Pearson R 0.481 and
+  0.488 against 0.602 for `eps2` — so smoothing the surface costs accuracy
+  in binding, and the gradient is paid for.
+
 ## 0.2.4 — 2026-12-15
 
 The program's name is written PBsolve, as on its logo.
